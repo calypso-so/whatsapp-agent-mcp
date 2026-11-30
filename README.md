@@ -10,6 +10,8 @@
 
 </div>
 
+<a href="#see-it-work"><img src="docs/screenshots/waiting-chats.png" alt="WhatsApp Agent answering which customers are waiting for a reply: seven are waiting, the longest is Hannah Brooks at 5 hours 12 minutes, with each chat's last message, board, column and owner" width="100%"></a>
+
 Ask which chats are waiting, who owns each one, what the Calypso Agent handled, and which
 follow-ups are due.
 
@@ -18,6 +20,39 @@ https://whatsapp-mcp.calypso.so/whatsapp/mcp
 ```
 
 Needs a [Calypso WhatsApp](https://www.calypso.so/whatsapp) workspace.
+
+## See it work
+
+Four things your AI can do once it reads the boards.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/screenshots/boards-overview.png" alt="Two boards, Support and Sales, each with its open, waiting, unread and taken chats and its columns, plus the Inbox, the longest wait, the connected line and whether the team is open" width="100%">
+<h3>Every board at a glance</h3>
+<code>whatsapp-overview</code> returns each board's open, waiting, unread and taken chats, the Inbox, the longest wait and whether the team is open now.
+</td>
+<td width="50%" valign="top">
+<img src="docs/screenshots/one-chat.png" alt="A summary of the chat that has waited longest: a floor lamp arrived damaged, a teammate offered a replacement, and the customer is still waiting to hear whether it arrives by Friday, above the last three messages, the owner, the board and the wait" width="100%">
+<h3>Catch up on a chat before you reply</h3>
+<code>whatsapp-open-chat</code> and <code>whatsapp-read-messages</code> give the card, what was actually said, who owns it and how long the customer has waited.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/screenshots/team-activity.png" alt="A week of conversations: 22 in all, 15 handled by the team, 4 by the agent and 3 by nobody, then a table of four teammates with the conversations each owns, how many are closed, the replies and the minutes to take one" width="100%">
+<h3>See what each teammate handled</h3>
+<code>whatsapp-agent-activity</code> breaks a period down by teammate, closed conversations included, next to what the Calypso Agent answered by itself.
+</td>
+<td width="50%" valign="top">
+<img src="docs/screenshots/read-only.png" alt="Asked to reply to a customer, the assistant says it cannot send WhatsApp messages from here because the connection only reads, calls no tool, and points to the boards; the label reads No message sent" width="100%">
+<h3>It reads. It never sends</h3>
+There is no tool to send, reply, move, assign or close. Asked to, your AI says so and points you to the boards.
+</td>
+</tr>
+</table>
+
+<sub>Real answers, recorded from a demo workspace of made-up customers.</sub>
 
 ## What people ask it
 
@@ -36,6 +71,8 @@ Needs a [Calypso WhatsApp](https://www.calypso.so/whatsapp) workspace.
 | "What did Camilo close this afternoon?" | his closed conversations, each one openable |
 
 ## Connect
+
+<img src="docs/screenshots/one-url-nine-tools.png" alt="The hosted endpoint https://whatsapp-mcp.calypso.so/whatsapp/mcp beside WhatsApp Agent's nine tools in three groups: boards, chats and team" width="100%">
 
 Give your client the URL above. It opens Calypso's sign-in; you pick the WhatsApp workspace
 and press Allow. No key to paste.
@@ -128,6 +165,12 @@ check `/healthz`, manual deploys.
 | `PORT` | `8080` | Listen port |
 
 ## ChatGPT plugin
+
+<img src="docs/screenshots/chatgpt-plugin.png" alt="WhatsApp Agent as a ChatGPT plugin: WhatsApp Agent: Team Inbox, WhatsApp Business CRM insights, three starter prompts, developer Calypso, category Communication and the MCP server address" width="100%">
+
+WhatsApp Agent is packaged for ChatGPT as **WhatsApp Agent: Team Inbox**. Connect once and any ChatGPT
+chat can tell you who is waiting, who owns each chat and what your team handled. It asks for one
+permission, `whatsapp:read`.
 
 [`plugins/`](plugins/) holds the ChatGPT plugin directory listing: its name and descriptions, the skills
 ChatGPT reads, the review cases and the owl. [`plugins/README.md`](plugins/README.md) says how the
