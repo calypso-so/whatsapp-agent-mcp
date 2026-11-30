@@ -143,6 +143,12 @@ Node 20 or later.
 cd server && npm ci && npm run build && npm start
 ```
 
+Or run the published package, [`@calypsohq/whatsapp-agent-mcp-server`](https://www.npmjs.com/package/@calypsohq/whatsapp-agent-mcp-server), without a checkout:
+
+```bash
+npx -y @calypsohq/whatsapp-agent-mcp-server
+```
+
 It listens on `http://localhost:8080/whatsapp/mcp`. Sign-in with Calypso happens on the hosted
 endpoint only; a local server takes a Calypso API key that can read WhatsApp boards, sent as a
 bearer token.
