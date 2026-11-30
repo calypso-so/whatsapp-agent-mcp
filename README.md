@@ -133,12 +133,30 @@ Authentication, the stateless endpoint, the rate limiter and the tool base class
 [`@calypsohq/elephant-mcp-server/kit`](https://github.com/calypso-so/elephant-mcp/tree/main/server#kit),
 the kit Calypso's MCP servers share. This repo adds the nine tools and their wording.
 
-## Build
+## Run it locally
+
+For working on the server. To use WhatsApp Agent, connect to the hosted endpoint above.
 
 Node 20 or later.
 
 ```bash
-cd server && npm ci && npm run lint && npm run typecheck && npm test && npm run smoke
+cd server && npm ci && npm run build && npm start
+```
+
+It listens on `http://localhost:8080/whatsapp/mcp`. Sign-in with Calypso happens on the hosted
+endpoint only; a local server takes a Calypso API key that can read WhatsApp boards, sent as a
+bearer token.
+
+| Env | Default | Purpose |
+|---|---|---|
+| `PORT` | `8080` | Listen port |
+| `CALYPSO_API_BASE_URL` | `https://api.calypso.so/v1` | Calypso API |
+| `WHATSAPP_REQUESTS_PER_MINUTE` | `120` | Per-caller request budget |
+
+Check a change before you send it:
+
+```bash
+npm run lint && npm run typecheck && npm test && npm run smoke
 ```
 
 | Path | What it is |
@@ -148,22 +166,6 @@ cd server && npm ci && npm run lint && npm run typecheck && npm test && npm run 
 | [`server/src/preset.ts`](server/src/preset.ts) | The endpoint, its scope, its tools and what every caller is told |
 | [`server/src/server.ts`](server/src/server.ts) | Wiring: who may call, the endpoint, the HTTP router |
 
-## Deploy
-
-[`render.yaml`](render.yaml) describes the service: `whatsapp-agent-mcp`, root `server/`, health
-check `/healthz`, manual deploys.
-
-| Env | Default | Purpose |
-|---|---|---|
-| `WHATSAPP_PUBLIC_BASE_URL` | `https://whatsapp-mcp.calypso.so` | Public origin; the token audience is this plus `/whatsapp/mcp` |
-| `CALYPSO_OAUTH_ISSUER` | `https://login.calypso.so` | Authorization server |
-| `CALYPSO_API_BASE_URL` | `https://api.calypso.so/v1` | Calypso API |
-| `WHATSAPP_TOKEN_ENC_KEY` | none | 32-byte base64 key shared with the authorization server. Unset: sign-in off, API keys only |
-| `WHATSAPP_OPENAI_CHALLENGE_TOKEN` | none | OpenAI plugin portal domain-verification token (public), served as plain text at `/.well-known/openai-apps-challenge`. Unset: 404 |
-| `WHATSAPP_JWKS_URL` | `<issuer>/.well-known/jwks.json` | Token signing keys |
-| `WHATSAPP_REQUESTS_PER_MINUTE` | `120` | Per-caller request budget |
-| `PORT` | `8080` | Listen port |
-
 ## ChatGPT plugin
 
 <img src="docs/screenshots/chatgpt-plugin.png" alt="WhatsApp Agent as a ChatGPT plugin: WhatsApp Agent: Team Inbox, WhatsApp Business CRM insights, three starter prompts, developer Calypso, category Communication and the MCP server address" width="100%">
@@ -171,10 +173,6 @@ check `/healthz`, manual deploys.
 WhatsApp Agent is packaged for ChatGPT as **WhatsApp Agent: Team Inbox**. Connect once and any ChatGPT
 chat can tell you who is waiting, who owns each chat and what your team handled. It asks for one
 permission, `whatsapp:read`.
-
-[`plugins/`](plugins/) holds the ChatGPT plugin directory listing: its name and descriptions, the skills
-ChatGPT reads, the review cases and the owl. [`plugins/README.md`](plugins/README.md) says how the
-package is built and why the listing reads the way it does.
 
 ## License
 
