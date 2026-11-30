@@ -174,11 +174,11 @@ npm run lint && npm run typecheck && npm test && npm run smoke
 
 ## ChatGPT plugin
 
-<img src="docs/screenshots/chatgpt-plugin.png" alt="WhatsApp Agent as a ChatGPT plugin: WhatsApp Agent: Team Inbox, WhatsApp Business CRM insights, three starter prompts, developer Calypso, category Communication and the MCP server address" width="100%">
+<a href="https://chatgpt.com/plugins/plugin_asdk_app_6b0b10f15f6c8191bbcf286c90f1e961"><img src="docs/screenshots/chatgpt-plugin.png" alt="WhatsApp Agent as a ChatGPT plugin: WhatsApp Agent: Team Inbox, WhatsApp Business CRM insights, three starter prompts, developer Calypso, category Communication and the MCP server address" width="100%"></a>
 
-WhatsApp Agent is packaged for ChatGPT as **WhatsApp Agent: Team Inbox**. Connect once and any ChatGPT
-chat can tell you who is waiting, who owns each chat and what your team handled. It asks for one
-permission, `whatsapp:read`.
+WhatsApp Agent is a ChatGPT plugin: **[WhatsApp Agent: Team Inbox](https://chatgpt.com/plugins/plugin_asdk_app_6b0b10f15f6c8191bbcf286c90f1e961)**. Connect once and any
+ChatGPT chat can tell you who is waiting, who owns each chat and what your team handled. It asks for
+one permission, `whatsapp:read`.
 
 ## License
 
