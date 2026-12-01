@@ -8,6 +8,9 @@
 
 *The owl watches every board. It never messages your customers. It only reads.*
 
+<a href="https://glama.ai/mcp/servers/calypso-so/whatsapp-agent-mcp"><img src="https://glama.ai/mcp/servers/calypso-so/whatsapp-agent-mcp/badges/score.svg" alt="WhatsApp Agent MCP server on Glama"></a>
+<a href="https://glama.ai/mcp/connectors/io.github.calypso-so/whatsapp-agent-mcp-server"><img src="https://glama.ai/mcp/connectors/io.github.calypso-so/whatsapp-agent-mcp-server/badges/score.svg" alt="WhatsApp Agent MCP connector on Glama"></a>
+
 </div>
 
 <a href="#see-it-work"><img src="docs/screenshots/waiting-chats.png" alt="WhatsApp Agent answering which customers are waiting for a reply: seven are waiting, the longest is Hannah Brooks at 5 hours 12 minutes, with each chat's last message, board, column and owner" width="100%"></a>
