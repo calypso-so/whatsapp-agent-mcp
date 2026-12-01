@@ -1,0 +1,79 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.calypso-so/whatsapp-agent-mcp-server",
+  "title": "WhatsApp Agent: WhatsApp Team Inbox & CRM",
+  "description": "Ask which WhatsApp customers are waiting, who owns each chat and what your team handled. Read-only.",
+  "version": "0.2.1",
+  "websiteUrl": "https://www.calypso.so/whatsapp",
+  "repository": {
+    "url": "https://github.com/calypso-so/whatsapp-agent-mcp",
+    "source": "github",
+    "subfolder": "server"
+  },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/calypso-so/whatsapp-agent-mcp/main/assets/icon.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://whatsapp-mcp.calypso.so/whatsapp/mcp"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@calypsohq/whatsapp-agent-mcp-server",
+      "version": "0.2.1",
+      "transport": {
+        "type": "streamable-http",
+        "url": "http://localhost:{PORT}/whatsapp/mcp",
+        "headers": [
+          {
+            "name": "Authorization",
+            "description": "A Calypso API key that can read WhatsApp boards, sent as a bearer token. Sign-in with Calypso happens on the hosted endpoint only.",
+            "isRequired": true,
+            "isSecret": true,
+            "value": "Bearer {calypso_api_key}",
+            "variables": {
+              "calypso_api_key": {
+                "description": "Your Calypso API key. It decides which workspace WhatsApp Agent reads.",
+                "isRequired": true,
+                "format": "string",
+                "isSecret": true
+              }
+            }
+          }
+        ]
+      },
+      "environmentVariables": [
+        {
+          "name": "PORT",
+          "description": "The port the local server listens on.",
+          "isRequired": false,
+          "format": "number",
+          "isSecret": false,
+          "default": "8080"
+        },
+        {
+          "name": "CALYPSO_API_BASE_URL",
+          "description": "Optional Calypso API base URL. Defaults to https://api.calypso.so/v1.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "WHATSAPP_REQUESTS_PER_MINUTE",
+          "description": "How many requests one caller may make each minute.",
+          "isRequired": false,
+          "format": "number",
+          "isSecret": false,
+          "default": "120"
+        }
+      ]
+    }
+  ]
+}
