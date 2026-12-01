@@ -3,15 +3,17 @@ import {
   type AuthStrategy,
   BearerAuthenticator,
   type HttpConfig,
-  HttpServer,
+  type HttpServer,
   JwtGrantStrategy,
   ProtectedResourceMetadata,
   RateLimiter,
   TokenCipher,
 } from "@calypsohq/elephant-mcp-server/kit";
 import { createRemoteJWKSet } from "jose";
+import type { GlamaClaim } from "./GlamaClaim.js";
 import { WHATSAPP_AGENT } from "./preset.js";
 import { WhatsAppEndpoint } from "./WhatsAppEndpoint.js";
+import { WhatsAppHttpServer } from "./WhatsAppHttpServer.js";
 import type { PackageInfo } from "./WhatsAppMcpServer.js";
 
 /** The env names this server reads, and where it is served when they do not say. */
@@ -28,6 +30,7 @@ export const PRODUCT = {
 export function composeWhatsAppServer(
   config: HttpConfig,
   packageInfo: PackageInfo,
+  glamaClaim?: GlamaClaim,
 ): HttpServer {
   const metadata = new ProtectedResourceMetadata(
     config.publicBaseUrl,
@@ -48,7 +51,7 @@ export function composeWhatsAppServer(
   const authenticator = new BearerAuthenticator(strategies, (resource) =>
     config.oauthEnabled ? metadata.urlFor(resource) : undefined,
   );
-  return new HttpServer({
+  return new WhatsAppHttpServer({
     endpoints: [
       new WhatsAppEndpoint({
         preset: WHATSAPP_AGENT,
@@ -63,6 +66,8 @@ export function composeWhatsAppServer(
     version: packageInfo.version,
     // Served as plain text at /.well-known/openai-apps-challenge when set.
     openaiChallengeToken: config.openaiChallengeToken,
+    // Served as JSON under the endpoint when set: Glama's proof that it is ours.
+    glamaClaim,
     log: (line) => console.log(JSON.stringify(line)),
   });
 }

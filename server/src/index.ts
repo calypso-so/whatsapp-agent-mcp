@@ -4,6 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { HttpConfig } from "@calypsohq/elephant-mcp-server/kit";
 import dotenv from "dotenv";
+import { GlamaClaim } from "./GlamaClaim.js";
+import { WHATSAPP_AGENT } from "./preset.js";
 import { composeWhatsAppServer, PRODUCT } from "./server.js";
 import type { PackageInfo } from "./WhatsAppMcpServer.js";
 
@@ -18,7 +20,12 @@ async function main(): Promise<void> {
   dotenv.config();
   const packageInfo = await loadPackageInfo();
   const config = HttpConfig.fromEnv(process.env, PRODUCT);
-  composeWhatsAppServer(config, packageInfo)
+  const glamaClaim = GlamaClaim.fromEnv(
+    process.env,
+    PRODUCT,
+    WHATSAPP_AGENT.path,
+  );
+  composeWhatsAppServer(config, packageInfo, glamaClaim)
     .createNodeServer()
     .listen(config.port, () => {
       console.log(

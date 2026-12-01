@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, test } from "node:test";
 import { HttpConfig } from "@calypsohq/elephant-mcp-server/kit";
+import { GlamaClaim } from "../dist/GlamaClaim.js";
 import { WHATSAPP_AGENT } from "../dist/preset.js";
 import { composeWhatsAppServer, PRODUCT } from "../dist/server.js";
 
@@ -20,6 +21,9 @@ const INITIALIZE = {
 
 const CHALLENGE_PATH = "/.well-known/openai-apps-challenge";
 const CHALLENGE_TOKEN = "test-challenge-token";
+const GLAMA_TOKEN = "glama_claim_test";
+const GLAMA_PATH = `${WHATSAPP_AGENT.path}/.well-known/glama.json`;
+const withClaim = { WHATSAPP_GLAMA_CLAIM: GLAMA_TOKEN };
 
 let node;
 let base;
@@ -36,10 +40,11 @@ before(async () => {
   );
   realLog = console.log;
   console.log = (line) => logged.push(line);
-  node = composeWhatsAppServer(config, {
-    name: "whatsapp-agent-test",
-    version: "0.0.0-test",
-  }).createNodeServer();
+  node = composeWhatsAppServer(
+    config,
+    { name: "whatsapp-agent-test", version: "0.0.0-test" },
+    GlamaClaim.fromEnv(withClaim, PRODUCT, WHATSAPP_AGENT.path),
+  ).createNodeServer();
   await new Promise((resolve) => node.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${node.address().port}`;
 });
@@ -96,6 +101,54 @@ test("with no token set there is nothing at the challenge address", async () => 
     const address = `http://127.0.0.1:${bare.address().port}`;
     const response = await fetch(`${address}${CHALLENGE_PATH}`);
     assert.equal(response.status, 404);
+  } finally {
+    await new Promise((resolve) => bare.close(resolve));
+  }
+});
+
+test("it proves the endpoint to Glama with a public document under it", async () => {
+  // No credentials, and still 200: Glama fetches it with nothing but the URL.
+  const response = await fetch(`${base}${GLAMA_PATH}`, { redirect: "manual" });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /^application\/json/);
+  assert.deepEqual(await response.json(), {
+    $schema: "https://glama.ai/mcp/schemas/connector.json",
+    claim: GLAMA_TOKEN,
+  });
+  const slashed = await fetch(`${base}${GLAMA_PATH}/`);
+  assert.equal(slashed.status, 200);
+  await slashed.text();
+});
+
+test("the Glama document can be read and nothing else", async () => {
+  const response = await fetch(`${base}${GLAMA_PATH}`, { method: "POST" });
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "GET, HEAD");
+  await response.text();
+});
+
+test("the claim is read from the environment, and an empty one is no claim", () => {
+  const claim = GlamaClaim.fromEnv(withClaim, PRODUCT, WHATSAPP_AGENT.path);
+  assert.equal(claim.path, GLAMA_PATH);
+  for (const env of [{}, { WHATSAPP_GLAMA_CLAIM: "  " }]) {
+    assert.equal(
+      GlamaClaim.fromEnv(env, PRODUCT, WHATSAPP_AGENT.path),
+      undefined,
+    );
+  }
+});
+
+test("with no claim set there is nothing at the Glama address", async () => {
+  const bare = composeWhatsAppServer(HttpConfig.fromEnv({}, PRODUCT), {
+    name: "whatsapp-agent-test",
+    version: "0.0.0-test",
+  }).createNodeServer();
+  await new Promise((resolve) => bare.listen(0, "127.0.0.1", resolve));
+  try {
+    const address = `http://127.0.0.1:${bare.address().port}`;
+    const response = await fetch(`${address}${GLAMA_PATH}`);
+    assert.equal(response.status, 404);
+    await response.text();
   } finally {
     await new Promise((resolve) => bare.close(resolve));
   }
