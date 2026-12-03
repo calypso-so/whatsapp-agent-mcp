@@ -162,12 +162,49 @@ test("the post names WhatsApp Agent and shows the caller's inputs under plain la
   assert.equal(fields["Older than (min)"], "30");
   assert.equal(fields.Limit, "20");
   assert.equal(fields.Outcome, "ok · 412 ms");
+  // The ids sit in one small line at the foot of the post.
   assert.equal(
-    fields.Caller,
+    message.blocks.find((block) => block.type === "context").elements[0].text,
     "grant:g1 · team team-abc · client client-xyz · person u1…",
   );
   assert.equal(fields.Server, "0.3.0 · whatsapp-mcp.calypso.so");
   assert.equal(JSON.stringify(message).includes("opaque-token"), false);
+});
+
+test("with the names in the token, the post leads with the person, the team and the client", async () => {
+  const posts = [];
+  const notices = new SlackUsageNotices(
+    "https://hooks.slack.test/T/B/x",
+    {
+      version: "0.3.0",
+      publicBaseUrl: "https://whatsapp-mcp.calypso.so",
+      product: { label: "WhatsApp Agent", emoji: "💬" },
+    },
+    {
+      post: async (_url, message) => posts.push(message),
+      summarize: summarizeWhatsAppArgs,
+    },
+  );
+  await notices.send({
+    tool: "whatsapp-overview",
+    args: {},
+    outcome: "ok",
+    durationMs: 300,
+    principal: "grant:g1",
+    scopes: ["whatsapp:read"],
+    grant: {
+      ...GRANT,
+      personName: "Dana Whitfield",
+      personEmail: "dana@example.com",
+      teamName: "Larkspur Home",
+      clientName: "ChatGPT",
+    },
+  });
+  const fields = fieldsOf(posts[0]);
+  assert.equal(fields.Person, "Dana Whitfield · dana@example.com");
+  assert.equal(fields.Team, "Larkspur Home");
+  assert.equal(fields.Client, "ChatGPT");
+  assert.ok(posts[0].text.endsWith("· dana@example.com"));
 });
 
 test("a customer's phone number never reaches the channel; dates are left alone", () => {
