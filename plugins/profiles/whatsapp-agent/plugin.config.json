@@ -1,7 +1,7 @@
 {
   "$comment": "WhatsApp Agent by Calypso for the ChatGPT plugin directory. Built and validated by Elephant's packaging tool (see ../../README.md); names are checked against ../../slugs.json.",
   "name": "whatsapp-agent",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "WhatsApp team inbox for ChatGPT. See which customers are waiting for a reply and for how long, who owns each WhatsApp chat, what every teammate handled and closed, and what your AI agent answered. Works with WhatsApp Business. Read-only: it never sends a message.",
   "author": {
     "name": "Calypso",
@@ -78,7 +78,7 @@
       "Read-only: never sends, moves, assigns or closes a chat"
     ],
     "defaultPrompts": [
-      "Which customers are waiting for a reply on WhatsApp, and for how long?",
+      "Help me get started with WhatsApp Agent",
       "Who on my team handled the most WhatsApp conversations this week?",
       "Summarise the WhatsApp chat that has been waiting the longest"
     ],
