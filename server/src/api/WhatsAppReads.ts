@@ -45,6 +45,11 @@ export class WhatsAppReads {
     return this.get("/whatsapp/overview");
   }
 
+  /** The line's state as the console shows it, read fresh on every call. */
+  connection(): Promise<unknown> {
+    return this.get("/whatsapp/connection");
+  }
+
   boards(): Promise<unknown> {
     return this.get("/whatsapp/boards");
   }

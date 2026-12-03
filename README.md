@@ -92,11 +92,12 @@ Disconnect any time from **API Keys** in Calypso. The connection ends with the k
 
 ## Tools
 
-One scope, `whatsapp:read`, and nine tools. Every one is marked read-only.
+One scope, `whatsapp:read`, and ten tools. Every one is marked read-only.
 
 | Tool | What it returns |
 |---|---|
 | `whatsapp-overview` | Every board at a glance, the Inbox, the longest wait, and whether the team is open now |
+| `whatsapp-connection-status` | Whether the WhatsApp line is connected, and when a QR scan is the fix, the link you open to scan it |
 | `whatsapp-list-boards` | Boards with their columns, and whether the agent and follow-ups are on |
 | `whatsapp-list-chats` | Open chats, filtered by board, column, state, owner, recency or minutes waiting |
 | `whatsapp-find-chat` | Open chats by name, phone digits or last message; a full phone number is looked up directly |
@@ -136,7 +137,7 @@ server verifies the token, unseals the key ──▶ api.calypso.so/v1/whatsapp/
 
 Authentication, the stateless endpoint, the rate limiter and the tool base classes come from
 [`@calypsohq/elephant-mcp-server/kit`](https://github.com/calypso-so/elephant-mcp/tree/main/server#kit),
-the kit Calypso's MCP servers share. This repo adds the nine tools and their wording.
+the kit Calypso's MCP servers share. This repo adds the ten tools and their wording.
 
 ## Run it locally
 

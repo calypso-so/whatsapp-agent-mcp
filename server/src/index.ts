@@ -7,6 +7,7 @@ import dotenv from "dotenv";
 import { GlamaClaim } from "./GlamaClaim.js";
 import { WHATSAPP_AGENT } from "./preset.js";
 import { composeWhatsAppServer, PRODUCT } from "./server.js";
+import { consoleUrl } from "./WhatsAppConsole.js";
 import type { PackageInfo } from "./WhatsAppMcpServer.js";
 
 async function loadPackageInfo(): Promise<PackageInfo> {
@@ -25,6 +26,8 @@ async function main(): Promise<void> {
     PRODUCT,
     WHATSAPP_AGENT.path,
   );
+  // A console address that is not https stops the server here, not a user's call.
+  consoleUrl(process.env);
   composeWhatsAppServer(config, packageInfo, glamaClaim)
     .createNodeServer()
     .listen(config.port, () => {

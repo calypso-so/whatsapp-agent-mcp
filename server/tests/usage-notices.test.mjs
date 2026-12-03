@@ -59,7 +59,7 @@ test("every tool call is reported once, with who made it", async () => {
     toolCalled: (call) => calls.push(call),
   });
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 9);
+  assert.equal(tools.length, 10);
   await client.callTool({ name: "whatsapp-overview", arguments: {} });
   await client.callTool({
     name: "whatsapp-find-chat",

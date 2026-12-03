@@ -8,7 +8,7 @@ Most people do not need this package. Connect your client to the hosted endpoint
 https://whatsapp-mcp.calypso.so/whatsapp/mcp
 ```
 
-See the [full readme](https://github.com/calypso-so/whatsapp-agent-mcp#readme) for what to ask, the nine tools and how each client connects.
+See the [full readme](https://github.com/calypso-so/whatsapp-agent-mcp#readme) for what to ask, the ten tools and how each client connects.
 
 ## Run it yourself
 
@@ -30,14 +30,14 @@ It listens on `http://localhost:8080/whatsapp/mcp` over Streamable HTTP. Sign-in
 
 | Path | Purpose |
 |---|---|
-| `POST /whatsapp/mcp` | WhatsApp Agent: nine read-only tools and two prompts |
+| `POST /whatsapp/mcp` | WhatsApp Agent: ten read-only tools and two prompts |
 | `GET /healthz` | `{ ok, version }` |
 
 `GET` and `DELETE` on the MCP path answer 405: there are no sessions. Every `POST` builds a fresh server for its caller.
 
 ## Tools
 
-`whatsapp-overview`, `whatsapp-list-boards`, `whatsapp-list-chats`, `whatsapp-find-chat`, `whatsapp-open-chat`, `whatsapp-read-messages`, `whatsapp-list-follow-ups`, `whatsapp-agent-activity` and `whatsapp-list-conversations`. One scope, `whatsapp:read`. Every tool is marked read-only.
+`whatsapp-overview`, `whatsapp-connection-status`, `whatsapp-list-boards`, `whatsapp-list-chats`, `whatsapp-find-chat`, `whatsapp-open-chat`, `whatsapp-read-messages`, `whatsapp-list-follow-ups`, `whatsapp-agent-activity` and `whatsapp-list-conversations`. One scope, `whatsapp:read`. Every tool is marked read-only.
 
 ## Commands
 
