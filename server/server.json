@@ -3,7 +3,7 @@
   "name": "io.github.calypso-so/whatsapp-agent-mcp-server",
   "title": "WhatsApp Agent: WhatsApp Team Inbox & CRM",
   "description": "Ask which WhatsApp customers are waiting, who owns each chat and what your team handled. Read-only.",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "websiteUrl": "https://www.calypso.so/whatsapp",
   "repository": {
     "url": "https://github.com/calypso-so/whatsapp-agent-mcp",
@@ -27,7 +27,7 @@
     {
       "registryType": "npm",
       "identifier": "@calypsohq/whatsapp-agent-mcp-server",
-      "version": "0.2.2",
+      "version": "0.3.0",
       "transport": {
         "type": "streamable-http",
         "url": "http://localhost:{PORT}/whatsapp/mcp",

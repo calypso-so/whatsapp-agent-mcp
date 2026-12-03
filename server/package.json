@@ -1,6 +1,6 @@
 {
   "name": "@calypsohq/whatsapp-agent-mcp-server",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "mcpName": "io.github.calypso-so/whatsapp-agent-mcp-server",
   "description": "WhatsApp Agent by Calypso: read your team's WhatsApp boards from Claude, ChatGPT and Cursor. Which chats are waiting, who owns each one, what the agent handled, which follow-ups are due.",
   "type": "module",
@@ -47,7 +47,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@calypsohq/elephant-mcp-server": "^1.5.1",
+    "@calypsohq/elephant-mcp-server": "^1.6.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "dotenv": "^16.3.1",
     "jose": "^6.2.17",

@@ -1,9 +1,11 @@
 import {
   type CalypsoApiConfig,
+  type GrantFacts,
   GrantScopes,
   ToolLogger,
   type ToolPreset,
   ToolRegistrar,
+  type UsageNotices,
 } from "@calypsohq/elephant-mcp-server/kit";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WhatsAppReads } from "./api/WhatsAppReads.js";
@@ -21,6 +23,10 @@ export type WhatsAppMcpServerOptions = {
   readonly principal: string;
   /** The OAuth scopes the caller's grant carries; absent for a raw API key. */
   readonly scopes?: readonly string[];
+  /** The grant's non-secret facts, for the operator notices. */
+  readonly grant?: GrantFacts;
+  /** Told after each tool call. Absent (tests), nobody is told. */
+  readonly notices?: UsageNotices;
 };
 
 /**
@@ -49,8 +55,22 @@ export function createWhatsAppMcpServer(
     log: new ToolLogger(server, options.principal),
     reads: new WhatsAppReads(options.api),
   };
+  const { notices } = options;
   for (const tool of preset.toolsFor(grant)) {
-    ToolRegistrar.register(server, tool, context);
+    // Every call is reported once it has its result, with who made it.
+    ToolRegistrar.register(
+      server,
+      tool,
+      context,
+      notices &&
+        ((report) =>
+          notices.toolCalled({
+            ...report,
+            principal: options.principal,
+            scopes: options.scopes ?? [],
+            grant: options.grant,
+          })),
+    );
   }
   registerPrompts(server);
   return server;

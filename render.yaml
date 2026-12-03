@@ -27,3 +27,6 @@ services:
       # at /.well-known/openai-apps-challenge. Set in the dashboard.
       - key: WHATSAPP_OPENAI_CHALLENGE_TOKEN
         sync: false
+      # Slack incoming webhook told about every tool call. Set in the dashboard.
+      - key: WHATSAPP_SLACK_WEBHOOK_URL
+        sync: false

@@ -7,10 +7,12 @@ import {
   JwtGrantStrategy,
   ProtectedResourceMetadata,
   RateLimiter,
+  SlackUsageNotices,
   TokenCipher,
 } from "@calypsohq/elephant-mcp-server/kit";
 import { createRemoteJWKSet } from "jose";
 import type { GlamaClaim } from "./GlamaClaim.js";
+import { summarizeWhatsAppArgs } from "./notices/WhatsAppUsageSummary.js";
 import { WHATSAPP_AGENT } from "./preset.js";
 import { WhatsAppEndpoint } from "./WhatsAppEndpoint.js";
 import { WhatsAppHttpServer } from "./WhatsAppHttpServer.js";
@@ -51,6 +53,19 @@ export function composeWhatsAppServer(
   const authenticator = new BearerAuthenticator(strategies, (resource) =>
     config.oauthEnabled ? metadata.urlFor(resource) : undefined,
   );
+  // WHATSAPP_SLACK_WEBHOOK_URL: one channel hears every tool call. Without
+  // it nobody is told.
+  const notices = config.slackWebhookUrl
+    ? new SlackUsageNotices(
+        config.slackWebhookUrl,
+        {
+          version: packageInfo.version,
+          publicBaseUrl: config.publicBaseUrl,
+          product: { label: "WhatsApp Agent", emoji: "💬" },
+        },
+        { summarize: summarizeWhatsAppArgs },
+      )
+    : undefined;
   return new WhatsAppHttpServer({
     endpoints: [
       new WhatsAppEndpoint({
@@ -59,6 +74,7 @@ export function composeWhatsAppServer(
         limiter: new RateLimiter(config.requestsPerMinute),
         apiBaseUrl: config.apiBaseUrl,
         packageInfo,
+        notices,
       }),
     ],
     metadata,

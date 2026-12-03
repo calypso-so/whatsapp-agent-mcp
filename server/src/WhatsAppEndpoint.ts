@@ -4,6 +4,7 @@ import {
   type RateLimiter,
   StatelessMcpEndpoint,
   type ToolPreset,
+  type UsageNotices,
 } from "@calypsohq/elephant-mcp-server/kit";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { WhatsAppTool } from "./tools/WhatsAppTool.js";
@@ -18,6 +19,8 @@ export type WhatsAppEndpointOptions = {
   readonly limiter: RateLimiter;
   readonly apiBaseUrl: string;
   readonly packageInfo: PackageInfo;
+  /** Told after each tool call; absent, nobody is told. */
+  readonly notices?: UsageNotices;
 };
 
 /**
@@ -40,6 +43,8 @@ export class WhatsAppEndpoint extends StatelessMcpEndpoint<
       packageInfo: this.options.packageInfo,
       principal: credential.principal,
       scopes: credential.scopes,
+      grant: credential.grant,
+      notices: this.options.notices,
     });
   }
 }
