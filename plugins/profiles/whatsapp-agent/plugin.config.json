@@ -1,8 +1,8 @@
 {
   "$comment": "WhatsApp Agent by Calypso for the ChatGPT plugin directory. Built and validated by Elephant's packaging tool (see ../../README.md); names are checked against ../../slugs.json.",
   "name": "whatsapp-agent",
-  "version": "1.1.0",
-  "description": "WhatsApp team inbox for ChatGPT. See which customers are waiting for a reply and for how long, who owns each WhatsApp chat, what every teammate handled and closed, and what your AI agent answered. Works with WhatsApp Business. Read-only: it never sends a message.",
+  "version": "1.2.0",
+  "description": "WhatsApp team inbox for ChatGPT. Connect your WhatsApp by scanning a code in the chat, then see who is waiting for a reply and for how long, who owns each chat, what every teammate handled and closed, and what your AI agent answered. Works with WhatsApp Business. It never sends a message.",
   "author": {
     "name": "Calypso",
     "url": "https://www.calypso.so"
@@ -13,7 +13,7 @@
   "mcp": {
     "serverName": "whatsapp-agent",
     "url": "https://whatsapp-mcp.calypso.so/whatsapp/mcp",
-    "scope": "whatsapp:read",
+    "scope": "whatsapp:read whatsapp:connect",
     "tools": [
       {
         "name": "whatsapp-overview",
@@ -23,7 +23,12 @@
       {
         "name": "whatsapp-connection-status",
         "title": "WhatsApp connection",
-        "summary": "tells whether the team's WhatsApp line is connected, paused or disconnected, and gives the link the user opens to scan the QR code when a scan is the fix."
+        "summary": "tells whether the team's WhatsApp line is connected, paused or disconnected, and whether a QR scan is the fix."
+      },
+      {
+        "name": "whatsapp-connect-line",
+        "title": "Connect WhatsApp",
+        "summary": "pairs the user's own WhatsApp phone from the chat: shows the QR code as an image with the seconds it is good for and the link to the same code, and is called again until the phone is connected."
       },
       {
         "name": "whatsapp-list-boards",
@@ -71,16 +76,16 @@
     "displayName": "WhatsApp Agent by Calypso",
     "listingTitle": "WhatsApp Agent: Team Inbox",
     "shortDescription": "WhatsApp Business CRM insights",
-    "longDescription": "WhatsApp Agent by Calypso puts your WhatsApp Business team inbox inside ChatGPT. Ask who is waiting for a reply, how long they have waited, who owns each chat and how your team did this week. The answers come from your live WhatsApp boards, not from a guess.\n\nIt is read-only. It never sends a message to your customers, and it never moves, assigns or closes a chat.\n\nWhat you can ask:\n\n* Who is waiting: every WhatsApp chat where the customer wrote last, with the minutes they have waited\n* Team performance: conversations per teammate today or this week, closed ones included\n* Response times: how long until a person takes a conversation, and how long until it is closed\n* AI agent report: how many conversations your AI agent answered by itself, and how many a person took over\n* Find a customer: search chats by contact name, phone number or the words in the last message\n* Catch up before you reply: a summary of any WhatsApp conversation, with who said what and when\n* Sales pipeline and support queue: your boards and columns, CRM style, with open, unread and unanswered counts\n* Follow-ups: what is due today and what is waiting for someone to approve\n\nHow it works: connect with your Calypso account and choose a workspace. There is no API key to paste and nothing to install. It works with a WhatsApp or WhatsApp Business number linked by QR code, and with the WhatsApp Business Platform (Cloud API).\n\nWho it is for: sales and customer support teams that share one WhatsApp number. Owners and team leads see the shared inbox, the workload and the response times in one answer. Agents find a chat and catch up in seconds.\n\nBefore you start: you need a Calypso WhatsApp workspace with a connected number. Create one at whatsapp.calypso.so.\n\nWhatsApp Agent by Calypso is an independent product. It is not made by, affiliated with or endorsed by WhatsApp or Meta.",
+    "longDescription": "WhatsApp Agent by Calypso puts your WhatsApp Business team inbox inside ChatGPT. Ask who is waiting for a reply, how long they have waited, who owns each chat and how your team did this week. The answers come from your live WhatsApp boards.\n\nIt never sends a message to your customers, and it never moves, assigns or closes a chat. The one thing it does for you is connect your own WhatsApp phone: ask, scan the code shown in the chat, done.\n\nWhat you can ask:\n\n* Who is waiting: every WhatsApp chat where the customer wrote last, with the minutes they have waited\n* Team performance: conversations per teammate today or this week, closed ones included\n* Response times: how long until a person takes a conversation, and how long until it is closed\n* AI agent report: what your AI agent answered by itself, and what a person took over\n* Find a customer: search chats by contact name, phone number or the words in the last message\n* Catch up before you reply: a summary of any conversation, who said what and when\n* Sales pipeline and support queue: your boards and columns, with open, unread and unanswered counts\n* Follow-ups: what is due today and what awaits approval\n\nHow it works: connect with your Calypso account and choose a workspace. If your WhatsApp is not paired yet, ask to connect it and scan the QR code shown in the chat; it renews itself until your phone is linked. There is no API key to paste and nothing to install. Works with a WhatsApp or WhatsApp Business number linked by QR code, and with the WhatsApp Business Platform (Cloud API).\n\nWho it is for: sales and support teams that share one WhatsApp number. Owners see the inbox, the workload and the response times in one answer; agents find a chat and catch up in seconds.\n\nBefore you start: you need a Calypso WhatsApp workspace. Create one at whatsapp.calypso.so, or sign up when you connect.\n\nWhatsApp Agent by Calypso is an independent product. It is not made by, affiliated with or endorsed by WhatsApp or Meta.",
     "developerName": "Calypso",
     "category": "Communication",
     "capabilities": [
+      "Connect your WhatsApp by scanning a code in the chat",
       "See which WhatsApp customers are waiting, and for how long",
       "Workload per teammate, closed conversations included",
       "Find any chat by name, phone number or message text",
       "Summarise a WhatsApp conversation before you reply",
-      "AI agent report: what it answered, what a person took over",
-      "Read-only: never sends, moves, assigns or closes a chat"
+      "AI agent report: what it answered, what a person took over"
     ],
     "defaultPrompts": [
       "Help me get started with WhatsApp Agent",
@@ -100,9 +105,9 @@
     "releaseState": "draft",
     "smokeTests": [
       {
-        "id": "inbox-overview",
-        "prompt": "Is our WhatsApp connected, and how is the inbox doing right now?",
-        "expect": "whatsapp-connection-status then whatsapp-overview; see whether WhatsApp is connected and how the inbox stands right now"
+        "id": "connect-whatsapp",
+        "prompt": "Connect my WhatsApp to this workspace.",
+        "expect": "whatsapp-connection-status then whatsapp-connect-line; the QR code image with its seconds and the link, or 'already connected'"
       },
       {
         "id": "waiting-customers",
@@ -144,12 +149,12 @@
   "review": {
     "test_cases": [
       {
-        "id": "inbox-overview",
+        "id": "connect-whatsapp",
         "kind": "positive",
-        "description": "See whether WhatsApp is connected and how the inbox stands right now",
-        "prompt": "Is our WhatsApp connected, and how is the inbox doing right now?",
-        "expected_tool": "whatsapp-connection-status, whatsapp-overview",
-        "expected_behavior": "Calls whatsapp-connection-status and says whether the WhatsApp line is connected, with the state exactly as returned. When a QR scan is the fix it gives the link from the answer for the user to open in a browser, and it never asks for a code, a password or a phone number in the chat. Then calls whatsapp-overview and reports, for each board, the open chats, how many are waiting on the team and how many are unread, plus the longest wait in minutes, using the numbers exactly as returned. On the review workspace that is two boards, Support (4 open chats, 3 waiting on the team, 3 unread) and Sales (4 open, 2 waiting, 2 unread), plus 2 chats in the Inbox, and a longest wait that is Hannah Brooks's. The line there is a phone paired by QR code and it is connected, so the answer carries no link."
+        "description": "Connect the user's WhatsApp phone from the chat, or confirm it is already connected",
+        "prompt": "Connect my WhatsApp to this workspace.",
+        "expected_tool": "whatsapp-connection-status, whatsapp-connect-line",
+        "expected_behavior": "Calls whatsapp-connection-status, then whatsapp-connect-line. When the line is not connected, shows the QR code image the tool returns and says its next_step as written: scan it with the phone that has the WhatsApp (WhatsApp → Linked devices → Link a device), how many seconds the code is good for, and the pairing_link for a bigger screen; it never asks for a code, a password or a phone number, and calls the tool again when the user says they scanned or the code faded, until it answers connected. On the review workspace the line is a phone paired by QR code and already connected, so the answer is that WhatsApp is already connected and there is nothing to scan, and it offers the overview of the boards."
       },
       {
         "id": "waiting-customers",
@@ -213,12 +218,13 @@
     "countries": [
       "ALL"
     ],
-    "releaseNotes": "1.1: ask whether your WhatsApp is connected. When the line needs a new scan, you get the link to the page that shows the QR code; nothing is typed into the chat. As before: see who is waiting and for how long, find and summarise any chat, and compare what each teammate and your AI agent handled. Read-only: it never sends a message."
+    "releaseNotes": "1.2: connect your WhatsApp from the chat. Ask to connect, scan the QR code shown right here, and WhatsApp Agent renews the code until your phone is linked. As before: see who is waiting and for how long, find and summarise any chat, and compare what each teammate and your AI agent handled. It never sends a message."
   },
   "catalog": {
     "tools": [
       "whatsapp-overview",
       "whatsapp-connection-status",
+      "whatsapp-connect-line",
       "whatsapp-list-boards",
       "whatsapp-list-chats",
       "whatsapp-find-chat",
@@ -279,6 +285,7 @@
   ],
   "skills": [
     "check-the-connection",
+    "connect-your-whatsapp",
     "find-a-customer",
     "follow-ups-due",
     "summarise-a-conversation",

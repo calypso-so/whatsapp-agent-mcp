@@ -7,10 +7,11 @@
       "listingTitle": "WhatsApp Agent: Team Inbox",
       "serverName": "whatsapp-agent",
       "endpoint": "https://whatsapp-mcp.calypso.so/whatsapp/mcp",
-      "scope": "whatsapp:read",
+      "scope": "whatsapp:read whatsapp:connect",
       "tools": [
         "whatsapp-overview",
         "whatsapp-connection-status",
+        "whatsapp-connect-line",
         "whatsapp-list-boards",
         "whatsapp-list-chats",
         "whatsapp-find-chat",

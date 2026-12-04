@@ -5,7 +5,7 @@ description: Use when the user asks WhatsApp Agent by Calypso to send or reply t
 
 # WhatsApp Agent only reads
 
-WhatsApp Agent by Calypso never messages a customer, and it never moves, assigns, takes, closes or deletes a chat. Every tool it has reads: `whatsapp-overview`, `whatsapp-connection-status`, `whatsapp-list-boards`, `whatsapp-list-chats`, `whatsapp-find-chat`, `whatsapp-open-chat`, `whatsapp-read-messages`, `whatsapp-list-follow-ups`, `whatsapp-agent-activity` and `whatsapp-list-conversations`.
+WhatsApp Agent by Calypso never messages a customer, and it never moves, assigns, takes, closes or deletes a chat. Every tool it has reads: `whatsapp-overview`, `whatsapp-connection-status`, `whatsapp-list-boards`, `whatsapp-list-chats`, `whatsapp-find-chat`, `whatsapp-open-chat`, `whatsapp-read-messages`, `whatsapp-list-follow-ups`, `whatsapp-agent-activity` and `whatsapp-list-conversations`. The one thing it does for the user is pair their own WhatsApp phone, when they ask (`whatsapp-connect-line`); that reaches no customer and changes no board.
 
 ## When the user asks for a change
 
