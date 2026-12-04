@@ -1,7 +1,7 @@
 {
   "$comment": "WhatsApp Agent by Calypso for the ChatGPT plugin directory. Built and validated by Elephant's packaging tool (see ../../README.md); names are checked against ../../slugs.json.",
   "name": "whatsapp-agent",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "WhatsApp team inbox for ChatGPT. Connect your WhatsApp by scanning a code in the chat, then see who is waiting for a reply and for how long, who owns each chat, what every teammate handled and closed, and what your AI agent answered. Works with WhatsApp Business. It never sends a message.",
   "author": {
     "name": "Calypso",
@@ -218,7 +218,7 @@
     "countries": [
       "ALL"
     ],
-    "releaseNotes": "1.2.1: connect your WhatsApp from the chat. Ask to connect, scan the QR code shown right here, and WhatsApp Agent renews the code until your phone is linked. As before: see who is waiting and for how long, find and summarise any chat, and compare what each teammate and your AI agent handled. It never sends a message."
+    "releaseNotes": "1.2.2: connect your WhatsApp from the chat. Ask to connect, scan the QR code shown right here, and WhatsApp Agent renews the code until your phone is linked. As before: see who is waiting and for how long, find and summarise any chat, and compare what each teammate and your AI agent handled. It never sends a message."
   },
   "catalog": {
     "tools": [
@@ -285,7 +285,6 @@
   ],
   "skills": [
     "check-the-connection",
-    "connect-your-whatsapp",
     "find-a-customer",
     "follow-ups-due",
     "summarise-a-conversation",

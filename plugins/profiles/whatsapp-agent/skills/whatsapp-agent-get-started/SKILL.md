@@ -11,7 +11,7 @@ It never sends a message to a customer, and it never moves, assigns or closes a 
 
 ## First steps
 
-1. Call `whatsapp-connection-status`. If the line is `connected` or `paused`, go on. If a scan is the fix (`can_pair_by_qr`), offer to show the code here and follow the `connect-your-whatsapp` skill. Otherwise say its `next_step` as written.
+1. Call `whatsapp-connection-status`. If the line is `connected` or `paused`, go on. Otherwise say its `next_step` as written; when a scan is the fix, offer to show the code here. See the `check-the-connection` skill.
 2. Call `whatsapp-overview`. It shows every board with its open, unanswered and unread chats, the Inbox and the longest wait.
 3. For the customers who are waiting, call `whatsapp-list-chats` with `state: "unanswered"`. See the `whos-waiting` skill.
 4. For one customer, find the chat with `whatsapp-find-chat`, then open it with `whatsapp-open-chat`. See the `find-a-customer` skill.

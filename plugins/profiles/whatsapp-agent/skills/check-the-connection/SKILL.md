@@ -1,6 +1,6 @@
 ---
 name: check-the-connection
-description: Use when the user asks whether their WhatsApp number is connected, paused or disconnected, why new chats stopped arriving, or how to reconnect WhatsApp. Reads the line's state with whatsapp-connection-status; when a scan is the fix, hands over to the connect-your-whatsapp skill, which shows the code in the chat.
+description: Use when the user asks whether their WhatsApp number is connected, paused or disconnected, why new chats stopped arriving, or how to reconnect WhatsApp. Reads the line's state with whatsapp-connection-status and, when a scan is the fix, shows the QR code in the chat with whatsapp-connect-line.
 ---
 
 # Check the WhatsApp connection
@@ -25,18 +25,18 @@ Call `whatsapp-connection-status` with no arguments. It reads and changes nothin
 - `connected`: the line is linked and working. There is nothing to do.
 - `paused`: the line is linked, and new conversations are paused. The user resumes them at https://whatsapp.calypso.so/channels.
 - `reconnecting`: the line is coming back by itself. There is nothing to do. Check again in a minute.
-- `disconnected`: the line dropped and needs a new scan. Offer to show the code here (see the `connect-your-whatsapp` skill), or give the `pairing_link`.
+- `disconnected`: the line dropped and needs a new scan. Offer to show the code here with `whatsapp-connect-line`, or give the `pairing_link`.
 - `connecting`: a QR code is waiting to be scanned. Show it here with `whatsapp-connect-line`, or give the `pairing_link`.
 - `setup_pending`: a WhatsApp Business sign-up was started and not finished. The user finishes it at https://whatsapp.calypso.so/channels.
-- `not_connected`: no line is connected yet. When `can_pair_by_qr` is true, show the code here with `whatsapp-connect-line` (see the `connect-your-whatsapp` skill). Otherwise the user connects a line at https://whatsapp.calypso.so/channels.
+- `not_connected`: no line is connected yet. When `can_pair_by_qr` is true, offer to show the code here with `whatsapp-connect-line`. Otherwise the user connects a line at https://whatsapp.calypso.so/channels.
 
 ## Show the code here, or give the link; never ask for a code
 
-- When `can_pair_by_qr` is true and `whatsapp-connect-line` is available, call it: the code shows in the chat with the seconds it is good for. The `pairing_link` is the same code on a bigger screen; give it exactly as returned, never built or changed.
+- When `can_pair_by_qr` is true and `whatsapp-connect-line` is available, call it when the user wants to connect. It returns the code as an image, `qr_valid_for_seconds` and `next_step`: show the image and say `next_step` as written. The `pairing_link` is the same code on a bigger screen; give it exactly as returned, never built or changed.
 - When `whatsapp-connect-line` is not available (a connection made before it existed), give the `pairing_link`: the user opens it in a browser, signs in to Calypso if asked, and scans the QR code there. Say that reconnecting WhatsApp Agent once will let the code show here.
 - Nothing is typed into the chat. Do not ask for a code, a password or a phone number, and do not ask the user to paste or describe the QR code. If the user offers one, tell them not to share it here and give them the link instead.
 - When there is no `pairing_link`, do not send the user to a QR code. A workspace on the WhatsApp Business connection is sent to the console at https://whatsapp.calypso.so/channels instead.
-- After the user says they scanned, call `whatsapp-connect-line` (or `whatsapp-connection-status`) again and report the new state.
+- When the user says they scanned, or the code faded, call `whatsapp-connect-line` again: it answers `connected` once the phone is linked, or shows a current or fresh code. Call it once per thing the user says, never on a timer. When its `next_step` says to use the link, give the link and stop showing codes.
 
 ## Cite the state
 
