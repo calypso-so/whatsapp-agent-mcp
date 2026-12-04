@@ -39,7 +39,10 @@ try {
     await fetch(`${base}${new URL(metadataUrl).pathname}`)
   ).json();
   assert.equal(metadata.resource, `${config.publicBaseUrl}/whatsapp/mcp`);
-  assert.deepEqual(metadata.scopes_supported, ["whatsapp:read", "whatsapp:connect"]);
+  assert.deepEqual(metadata.scopes_supported, [
+    "whatsapp:read",
+    "whatsapp:connect",
+  ]);
   say(`discovery: ${metadata.resource} · ${metadata.scopes_supported}`);
 
   assert.equal((await fetch(`${base}${WHATSAPP_AGENT.path}`)).status, 405);
