@@ -2,14 +2,15 @@
  * The pairing, through the console's own door.
  *
  * The channel runtime that holds a WhatsApp line takes no credential of its
- * own; the console app fronts it (`/api/channel-runtime/**`) and checks, on
+ * own; the Calypso app fronts it (`/api/channel-runtime/**`) and checks, on
  * every call, that the caller is signed in, belongs to the workspace, that
  * the workspace has a plan, and that a free workspace still has room for a
- * line. This server knocks on that same door with the person's own access
- * token, so it inherits every one of those checks instead of copying them.
- * The authorization server that issued the token verifies it again there:
- * audience, scope `whatsapp:connect`, a live grant, the workspace, and that
- * the path is a pairing path and nothing else.
+ * line. This server knocks on that same door, on the host that issued the
+ * person's access token (the authorization server, which also serves the
+ * proxy), with that token, so it inherits every one of those checks instead
+ * of copying them. The issuer verifies its own token there: audience, scope
+ * `whatsapp:connect`, a live grant, the workspace, and that the path is a
+ * pairing path and nothing else.
  */
 
 export type PairingRefusal =
@@ -34,7 +35,7 @@ export class PairingRefused extends Error {
 export type LineStatus = Record<string, unknown>;
 
 export type WhatsAppPairingOptions = {
-  /** The console's origin: `https://whatsapp.calypso.so`, or a staging one. */
+  /** The origin that fronts the runtime and issued the token: `https://login.calypso.so`. */
   readonly consoleOrigin: string;
   /** The workspace the grant names. */
   readonly teamId: string;

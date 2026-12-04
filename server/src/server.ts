@@ -73,6 +73,8 @@ export function composeWhatsAppServer(
         authenticator,
         limiter: new RateLimiter(config.requestsPerMinute),
         apiBaseUrl: config.apiBaseUrl,
+        // The issuer verifies its own token on its pairing proxy.
+        pairingOrigin: config.issuer,
         packageInfo,
         notices,
       }),

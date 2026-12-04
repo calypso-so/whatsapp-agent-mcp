@@ -8,7 +8,6 @@ import {
 } from "@calypsohq/elephant-mcp-server/kit";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { WhatsAppAgentTool } from "./preset.js";
-import { consoleUrl } from "./WhatsAppConsole.js";
 import {
   createWhatsAppMcpServer,
   type PackageInfo,
@@ -19,6 +18,12 @@ export type WhatsAppEndpointOptions = {
   readonly authenticator: BearerAuthenticator;
   readonly limiter: RateLimiter;
   readonly apiBaseUrl: string;
+  /**
+   * The authorization server's origin (`https://login.calypso.so`). It also
+   * fronts the pairing runtime, and it is the one host that can verify the
+   * token it issued, so the pairing door is knocked on there.
+   */
+  readonly pairingOrigin: string;
   readonly packageInfo: PackageInfo;
   /** Told after each tool call; absent, nobody is told. */
   readonly notices?: UsageNotices;
@@ -51,7 +56,7 @@ export class WhatsAppEndpoint extends StatelessMcpEndpoint<
       ...(credential.accessToken && credential.grant?.team
         ? {
             pairing: {
-              consoleOrigin: consoleUrl(),
+              consoleOrigin: this.options.pairingOrigin,
               teamId: credential.grant.team,
               accessToken: credential.accessToken,
             },
