@@ -27,7 +27,7 @@ The code lasts about a minute. Call `whatsapp-connect-line` again when:
 - the user says the code faded, expired or did not work: a current or fresh code comes back with new seconds;
 - the user asks for a new code.
 
-Each call stands alone; call it as many times as the pairing needs. When `next_step` says the codes have been shown several times without a scan, stop showing codes and give the link: that page renews the code on its own.
+Call it once per thing the user says: never twice in a row without a word from the user in between, and never on a timer. When `next_step` says the codes have been shown several times without a scan, stop showing codes and give the link: that page renews the code on its own.
 
 ## When there is no code
 
