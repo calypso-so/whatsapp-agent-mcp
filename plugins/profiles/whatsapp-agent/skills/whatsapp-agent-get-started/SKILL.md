@@ -16,10 +16,12 @@ It only reads. It never sends a message to a customer, and it never moves, assig
 3. For one customer, find the chat with `whatsapp-find-chat`, then open it with `whatsapp-open-chat`. See the `find-a-customer` skill.
 4. Read what was said with `whatsapp-read-messages` only when the question needs it. See the `summarise-a-conversation` skill.
 5. For how the team did over a day or a week, use `whatsapp-agent-activity` and `whatsapp-list-conversations`. See the `team-performance` skill.
+6. When the user asks whether WhatsApp is connected, or the boards come back empty or stale, call `whatsapp-connection-status`. See the `check-the-connection` skill.
 
 ## The tools
 
 - `whatsapp-overview` (Boards at a glance): how the team's WhatsApp stands right now.
+- `whatsapp-connection-status` (WhatsApp connection): whether the WhatsApp line is connected, and the link to scan the QR code when a scan is the fix.
 - `whatsapp-list-boards` (List boards): the boards and their columns, by name.
 - `whatsapp-list-chats` (List chats): open chats by board, column, state, owner or waiting time.
 - `whatsapp-find-chat` (Find a chat): a chat by contact name, phone number or words in the last message.

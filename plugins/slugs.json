@@ -10,6 +10,7 @@
       "scope": "whatsapp:read",
       "tools": [
         "whatsapp-overview",
+        "whatsapp-connection-status",
         "whatsapp-list-boards",
         "whatsapp-list-chats",
         "whatsapp-find-chat",

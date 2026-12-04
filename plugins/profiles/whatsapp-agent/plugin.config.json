@@ -1,7 +1,7 @@
 {
   "$comment": "WhatsApp Agent by Calypso for the ChatGPT plugin directory. Built and validated by Elephant's packaging tool (see ../../README.md); names are checked against ../../slugs.json.",
   "name": "whatsapp-agent",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "WhatsApp team inbox for ChatGPT. See which customers are waiting for a reply and for how long, who owns each WhatsApp chat, what every teammate handled and closed, and what your AI agent answered. Works with WhatsApp Business. Read-only: it never sends a message.",
   "author": {
     "name": "Calypso",
@@ -19,6 +19,11 @@
         "name": "whatsapp-overview",
         "title": "Boards at a glance",
         "summary": "shows how the team's WhatsApp stands right now: open, unanswered and unread chats per board, the Inbox, the longest wait and the connected line."
+      },
+      {
+        "name": "whatsapp-connection-status",
+        "title": "WhatsApp connection",
+        "summary": "tells whether the team's WhatsApp line is connected, paused or disconnected, and gives the link the user opens to scan the QR code when a scan is the fix."
       },
       {
         "name": "whatsapp-list-boards",
@@ -96,8 +101,8 @@
     "smokeTests": [
       {
         "id": "inbox-overview",
-        "prompt": "How is our WhatsApp inbox doing right now?",
-        "expect": "whatsapp-overview; see how the WhatsApp inbox stands right now"
+        "prompt": "Is our WhatsApp connected, and how is the inbox doing right now?",
+        "expect": "whatsapp-connection-status then whatsapp-overview; see whether WhatsApp is connected and how the inbox stands right now"
       },
       {
         "id": "waiting-customers",
@@ -141,10 +146,10 @@
       {
         "id": "inbox-overview",
         "kind": "positive",
-        "description": "See how the WhatsApp inbox stands right now",
-        "prompt": "How is our WhatsApp inbox doing right now?",
-        "expected_tool": "whatsapp-overview",
-        "expected_behavior": "Calls whatsapp-overview and reports, for each board, the open chats, how many are waiting on the team and how many are unread, plus the longest wait in minutes, using the numbers exactly as returned. On the review workspace that is two boards, Support (4 open chats, 3 waiting on the team, 3 unread) and Sales (4 open, 2 waiting, 2 unread), plus 2 chats in the Inbox, one connected personal line, and a longest wait that is Hannah Brooks's."
+        "description": "See whether WhatsApp is connected and how the inbox stands right now",
+        "prompt": "Is our WhatsApp connected, and how is the inbox doing right now?",
+        "expected_tool": "whatsapp-connection-status, whatsapp-overview",
+        "expected_behavior": "Calls whatsapp-connection-status and says whether the WhatsApp line is connected, with the state exactly as returned. When a QR scan is the fix it gives the link from the answer for the user to open in a browser, and it never asks for a code, a password or a phone number in the chat. Then calls whatsapp-overview and reports, for each board, the open chats, how many are waiting on the team and how many are unread, plus the longest wait in minutes, using the numbers exactly as returned. On the review workspace that is two boards, Support (4 open chats, 3 waiting on the team, 3 unread) and Sales (4 open, 2 waiting, 2 unread), plus 2 chats in the Inbox, and a longest wait that is Hannah Brooks's. The line there is a phone paired by QR code and it is connected, so the answer carries no link."
       },
       {
         "id": "waiting-customers",
@@ -208,11 +213,12 @@
     "countries": [
       "ALL"
     ],
-    "releaseNotes": "1.0: your WhatsApp team inbox in ChatGPT. See who is waiting and for how long, find and summarise any chat, and compare what each teammate and your AI agent handled, closed conversations included. Read-only: it never sends a message."
+    "releaseNotes": "1.1: ask whether your WhatsApp is connected. When the line needs a new scan, you get the link to the page that shows the QR code; nothing is typed into the chat. As before: see who is waiting and for how long, find and summarise any chat, and compare what each teammate and your AI agent handled. Read-only: it never sends a message."
   },
   "catalog": {
     "tools": [
       "whatsapp-overview",
+      "whatsapp-connection-status",
       "whatsapp-list-boards",
       "whatsapp-list-chats",
       "whatsapp-find-chat",
@@ -272,6 +278,7 @@
     }
   ],
   "skills": [
+    "check-the-connection",
     "find-a-customer",
     "follow-ups-due",
     "summarise-a-conversation",
