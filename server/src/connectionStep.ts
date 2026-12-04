@@ -63,18 +63,18 @@ export function connectionNextStep(
         ? `The line dropped on ${droppedAt}.`
         : `The line dropped${reported}.`;
       return pairing
-        ? `${dropped} Open the link and scan the code with the phone that has this WhatsApp.`
+        ? `${dropped} Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has this WhatsApp.`
         : `${dropped} Reconnect it at ${channels}.`;
     }
     case "connecting":
       return pairing
-        ? `A code is waiting to be scanned${reported}. Open the link and scan it with the phone that has this WhatsApp.`
+        ? `A code is waiting to be scanned${reported}. Ask me to connect WhatsApp and I will show it here, or open the link and scan it there with the phone that has this WhatsApp.`
         : `A code is waiting to be scanned${reported}. Scan it at ${channels}.`;
     case "setup_pending":
       return `The WhatsApp Business sign-up was started and not finished. Finish it at ${channels}.`;
     case "not_connected":
       return pairing
-        ? "No WhatsApp line is connected to this workspace yet. Open the link and scan the code with the phone that has the WhatsApp to connect."
+        ? "No WhatsApp line is connected to this workspace yet. Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has the WhatsApp to connect."
         : `No WhatsApp line is connected to this workspace yet. Connect one at ${channels}.`;
     default:
       // Connected, or a state this server does not know: nothing to add.

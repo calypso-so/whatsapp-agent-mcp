@@ -170,7 +170,7 @@ test("the resource describes itself for OAuth discovery", async () => {
   assert.deepEqual(await response.json(), {
     resource: `${PUBLIC}/whatsapp/mcp`,
     authorization_servers: ["https://login.calypso.so"],
-    scopes_supported: ["whatsapp:read"],
+    scopes_supported: ["whatsapp:read", "whatsapp:connect"],
     bearer_methods_supported: ["header"],
     resource_name: "WhatsApp Agent by Calypso",
     resource_documentation: "https://www.calypso.so/whatsapp",

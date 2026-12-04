@@ -1,0 +1,163 @@
+import { McpTool } from "@calypsohq/elephant-mcp-server/kit";
+import { PairingRefused } from "../api/WhatsAppPairing.js";
+import { CONNECT } from "../groups.js";
+import {
+  attemptOf,
+  codeExpiresAt,
+  decide,
+  isConnected,
+  MAX_CODES,
+  nextStep,
+  type PairingLinks,
+  type PairingMoment,
+  secondsToSay,
+} from "../pairing/PairingStep.js";
+import { qrImage } from "../pairing/QrImage.js";
+import { billingUrl, channelsUrl, pairingUrl } from "../WhatsAppConsole.js";
+import type { WhatsAppContext } from "./WhatsAppTool.js";
+
+/**
+ * `whatsapp-connect-line`: pair the person's own WhatsApp phone from the chat.
+ *
+ * The one tool that is not read-only. It asks the console to start (or
+ * resume) the pairing on the person's behalf and answers with the code as a
+ * picture, the seconds it is good for, and the link to the page that shows
+ * the same code. Called again it returns the current code or a fresh one,
+ * until the line is connected, and then says so. It has no inputs: nothing
+ * a person could be asked to type into a chat (a code, a number) exists here.
+ */
+export class ConnectLineTool extends McpTool<WhatsAppContext> {
+  readonly name = "whatsapp-connect-line";
+  readonly title = "Connect WhatsApp";
+  readonly description = [
+    "Pairs the user's own WhatsApp phone to the workspace from the chat. Starts the pairing (or picks up the one running) and returns the QR code as an image, `qr_valid_for_seconds`, the `pairing_link` to the page that shows the same code, and `next_step`, the words to say.",
+    "",
+    "Use it when the user asks to connect, pair or reconnect their WhatsApp, or when whatsapp-connection-status says a scan is the fix (`can_pair_by_qr`). Show the image and say `next_step` as written; never describe the code and never ask the user to type, paste or read a code, a password or a phone number.",
+    "Call it again when the user says they scanned, says the code faded, or asks for a new code: it answers `connected` once the phone is linked, or a current or fresh code with new seconds. Stop offering codes when it says so (`next_step` sends the user to the link).",
+    "When the workspace uses the WhatsApp Business connection there is no code; the answer says where that connection is managed.",
+  ].join("\n");
+  readonly inputSchema = {};
+  readonly group = CONNECT;
+  readonly annotations = {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  };
+  protected readonly failure = "Could not start the pairing.";
+
+  protected async run(_args: Record<string, never>, context: WhatsAppContext) {
+    const connection = await this.connection(context);
+    const links = ConnectLineTool.links(connection.workspaceId);
+    if (connection.connected)
+      return this.answer({ kind: "already_connected" }, links);
+    if (!connection.canPairByQr)
+      return this.answer({ kind: "use_channels" }, links);
+    if (!context.pairing) return this.answer({ kind: "no_token" }, links);
+
+    try {
+      const now = Date.now();
+      const before = await context.pairing.status();
+      const action = decide(before, now);
+      if (action.kind === "connected")
+        return this.answer({ kind: "connected" }, links);
+
+      const status =
+        action.kind === "reuse"
+          ? before
+          : await context.pairing.pair(action.kind === "fresh");
+      if (isConnected(status)) return this.answer({ kind: "connected" }, links);
+
+      const qr = typeof status.qr === "string" ? status.qr.trim() : "";
+      if (!qr) return this.answer({ kind: "connecting" }, links);
+
+      const attempt = attemptOf(status);
+      if (attempt > MAX_CODES)
+        return this.answer({ kind: "too_many" }, links, attempt);
+
+      const seconds = secondsToSay(
+        action.kind === "reuse" ? action.expiresAtMs : codeExpiresAt(status),
+        Date.now(),
+      );
+      const moment: PairingMoment =
+        action.kind === "fresh"
+          ? { kind: "restarted", seconds }
+          : attempt > 1
+            ? { kind: "renewed", seconds }
+            : { kind: "first", seconds };
+      await context.log.event("info", "Pairing code shown.", {
+        tool: this.name,
+        attempt,
+        seconds,
+      });
+      return {
+        json: {
+          state: "pairing",
+          attempt,
+          qr_valid_for_seconds: seconds,
+          qr_expires_at: new Date(
+            action.kind === "reuse"
+              ? action.expiresAtMs
+              : codeExpiresAt(status) || Date.now() + seconds * 1000,
+          ).toISOString(),
+          pairing_link: links.pairing,
+          next_step: nextStep(moment, links),
+        },
+        image: { data: await qrImage(qr), mimeType: "image/png" as const },
+      };
+    } catch (error) {
+      if (error instanceof PairingRefused) {
+        await context.log.event("info", "Pairing refused by the console.", {
+          tool: this.name,
+          reason: error.kind,
+        });
+        return this.answer({ kind: "refused", reason: error.kind }, links);
+      }
+      throw error;
+    }
+  }
+
+  /** The console's own view of the line, which decides whether a code may be offered at all. */
+  private async connection(context: WhatsAppContext) {
+    const answer = await context.reads.connection();
+    const read = (answer && typeof answer === "object" ? answer : {}) as Record<
+      string,
+      unknown
+    >;
+    return {
+      connected: read.connected === true,
+      canPairByQr: read.can_pair_by_qr === true,
+      workspaceId:
+        typeof read.workspace_id === "string" ? read.workspace_id : "",
+    };
+  }
+
+  private answer(moment: PairingMoment, links: PairingLinks, attempt?: number) {
+    const state =
+      moment.kind === "connected" || moment.kind === "already_connected"
+        ? "connected"
+        : moment.kind === "connecting"
+          ? "connecting"
+          : moment.kind === "too_many"
+            ? "pairing"
+            : "not_paired";
+    return {
+      json: {
+        state,
+        ...(attempt ? { attempt } : {}),
+        ...(moment.kind === "refused" ? { reason: moment.reason } : {}),
+        ...(state !== "connected" ? { pairing_link: links.pairing } : {}),
+        next_step: nextStep(moment, links),
+      },
+    };
+  }
+
+  private static links(workspaceId: string): PairingLinks {
+    return {
+      pairing: pairingUrl(workspaceId),
+      channels: channelsUrl(),
+      billing: billingUrl(),
+      reconnect: pairingUrl(workspaceId),
+    };
+  }
+}

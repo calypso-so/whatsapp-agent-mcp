@@ -1,7 +1,13 @@
-import { ToolPreset } from "@calypsohq/elephant-mcp-server/kit";
-import { READ } from "./groups.js";
+import {
+  type GrantScopes,
+  type McpTool,
+  type ToolGroup,
+  ToolPreset,
+} from "@calypsohq/elephant-mcp-server/kit";
+import { CONNECT, READ } from "./groups.js";
 import { AgentActivityTool } from "./tools/AgentActivityTool.js";
 import { ConnectionStatusTool } from "./tools/ConnectionStatusTool.js";
+import { ConnectLineTool } from "./tools/ConnectLineTool.js";
 import { FindChatTool } from "./tools/FindChatTool.js";
 import { ListBoardsTool } from "./tools/ListBoardsTool.js";
 import { ListChatsTool } from "./tools/ListChatsTool.js";
@@ -10,7 +16,10 @@ import { ListFollowUpsTool } from "./tools/ListFollowUpsTool.js";
 import { OpenChatTool } from "./tools/OpenChatTool.js";
 import { OverviewTool } from "./tools/OverviewTool.js";
 import { ReadMessagesTool } from "./tools/ReadMessagesTool.js";
-import type { WhatsAppTool } from "./tools/WhatsAppTool.js";
+import type { WhatsAppContext } from "./tools/WhatsAppTool.js";
+
+/** Any tool of this server: the ten that read, and the one that pairs a phone. */
+export type WhatsAppAgentTool = McpTool<WhatsAppContext>;
 
 /** Said to every caller. The promise comes before anything it can do. */
 export const INSTRUCTIONS = [
@@ -22,13 +31,34 @@ export const INSTRUCTIONS = [
   'For what a teammate did over a day or a week, use whatsapp-agent-activity (its by_member rows) and whatsapp-list-conversations, which include closed conversations; whatsapp-list-chats only shows what is open now. Per-teammate figures are by the conversation\'s current owner, and replies are counted per conversation, so say "in the conversations she owns", never "she sent".',
 ].join(" ");
 
+/** Said to a caller who may pair a phone from the chat. */
+export const CONNECT_INSTRUCTIONS =
+  "The one thing it does for the user besides reading is pair their own WhatsApp phone: when they ask to connect WhatsApp, or whatsapp-connection-status says a scan is the fix, call whatsapp-connect-line, show the image it returns and say its next_step as written. Call it again when they say they scanned or the code faded, until it answers connected. Never ask for a code, a password or a phone number.";
+
+/** Said to a caller whose connection predates pairing from the chat. */
+export const RECONNECT_TO_CONNECT =
+  "This connection cannot show the QR code that pairs a WhatsApp phone: it was made before that existed. When the user asks to connect their WhatsApp, give them the pairing link from whatsapp-connection-status and say that reconnecting WhatsApp Agent once will let the code show here.";
+
 /**
- * WhatsApp Agent by Calypso: one endpoint, one scope, ten tools that read.
+ * What one caller is told: the reading promise for everyone, then what this
+ * connection can do about pairing, or how to get it.
+ */
+export function composeInstructions(
+  about: string,
+  _groups: readonly ToolGroup[],
+  grant: GrantScopes,
+): string {
+  return `${about} ${grant.allows(CONNECT) ? CONNECT_INSTRUCTIONS : RECONNECT_TO_CONNECT}`;
+}
+
+/**
+ * WhatsApp Agent by Calypso: one endpoint, two scopes, ten tools that read
+ * and one that pairs the person's own phone.
  *
  * The path names the product, as Elephant's does, because Calypso's
  * authorization server tells products apart by the path of the resource.
  */
-export const WHATSAPP_AGENT = new ToolPreset<WhatsAppTool>({
+export const WHATSAPP_AGENT = new ToolPreset<WhatsAppAgentTool>({
   id: "whatsapp-agent",
   path: "/whatsapp/mcp",
   serverName: "whatsapp-agent",
@@ -36,11 +66,11 @@ export const WHATSAPP_AGENT = new ToolPreset<WhatsAppTool>({
   scope: READ.scope,
   instructions: INSTRUCTIONS,
   documentationUrl: "https://www.calypso.so/whatsapp",
-  // Every connection reads and nothing else, so there is nothing to add per caller.
-  composeInstructions: (about) => about,
+  composeInstructions,
   tools: [
     new OverviewTool(),
     new ConnectionStatusTool(),
+    new ConnectLineTool(),
     new ListBoardsTool(),
     new ListChatsTool(),
     new FindChatTool(),

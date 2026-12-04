@@ -8,14 +8,16 @@ import {
   type UsageNotices,
 } from "@calypsohq/elephant-mcp-server/kit";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WhatsAppPairing } from "./api/WhatsAppPairing.js";
 import { WhatsAppReads } from "./api/WhatsAppReads.js";
+import type { WhatsAppAgentTool } from "./preset.js";
 import { registerPrompts } from "./prompts.js";
-import type { WhatsAppContext, WhatsAppTool } from "./tools/WhatsAppTool.js";
+import type { WhatsAppContext } from "./tools/WhatsAppTool.js";
 
 export type PackageInfo = { readonly name: string; readonly version: string };
 
 export type WhatsAppMcpServerOptions = {
-  readonly preset: ToolPreset<WhatsAppTool>;
+  readonly preset: ToolPreset<WhatsAppAgentTool>;
   /** The caller's Calypso API key and the API base URL. */
   readonly api: CalypsoApiConfig;
   readonly packageInfo: PackageInfo;
@@ -27,6 +29,16 @@ export type WhatsAppMcpServerOptions = {
   readonly grant?: GrantFacts;
   /** Told after each tool call. Absent (tests), nobody is told. */
   readonly notices?: UsageNotices;
+  /**
+   * The door to the pairing, for a caller signed in with a Calypso account:
+   * the console's origin, the grant's workspace and the person's own token.
+   * Absent for a project key.
+   */
+  readonly pairing?: {
+    readonly consoleOrigin: string;
+    readonly teamId: string;
+    readonly accessToken: string;
+  };
 };
 
 /**
@@ -54,6 +66,9 @@ export function createWhatsAppMcpServer(
   const context: WhatsAppContext = {
     log: new ToolLogger(server, options.principal),
     reads: new WhatsAppReads(options.api),
+    ...(options.pairing
+      ? { pairing: new WhatsAppPairing(options.pairing) }
+      : {}),
   };
   const { notices } = options;
   for (const tool of preset.toolsFor(grant)) {

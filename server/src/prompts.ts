@@ -19,11 +19,12 @@ const PROMPTS = [
     name: GET_STARTED_PROMPT,
     title: "Get started with WhatsApp Agent",
     description:
-      "What WhatsApp Agent can tell you about your boards right now, and three questions to try.",
+      "Connect your WhatsApp if it is not yet, then see how your boards stand and three questions to try.",
     text: [
-      "Call whatsapp-overview and tell me in two sentences how my WhatsApp boards stand.",
-      "If it returns a `next_step`, tell me that instead and stop.",
-      "Otherwise offer three questions I could ask next, drawn from what you saw: the longest-waiting chat, a board by name, and today's follow-ups.",
+      "Call whatsapp-connection-status first.",
+      "If the line is connected or paused: call whatsapp-overview and tell me in two sentences how my WhatsApp boards stand; if it returns a `next_step`, tell me that instead and stop; otherwise offer three questions I could ask next, drawn from what you saw: the longest-waiting chat, a board by name, and today's follow-ups.",
+      "If the line is not connected and `can_pair_by_qr` is true: call whatsapp-connect-line, show me the image it returns and say its `next_step` as written. When I say I scanned or the code faded, call it again, until it answers connected; then give me the overview as above.",
+      "Otherwise tell me the `next_step` from whatsapp-connection-status as written and stop.",
     ].join(" "),
   },
 ] as const;

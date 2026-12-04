@@ -111,7 +111,7 @@ test("a reconnecting line asks for nothing but a minute", () => {
 
 test("a dropped line says when it dropped and asks for a new scan", () => {
   const SCAN =
-    "Open the link and scan the code with the phone that has this WhatsApp.";
+    "Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has this WhatsApp.";
   assert.equal(
     connectionNextStep(
       {
@@ -145,7 +145,7 @@ test("a dropped line says when it dropped and asks for a new scan", () => {
 test("a code waiting to be scanned sends the person to it", () => {
   assert.equal(
     connectionNextStep({ state: "connecting" }, scan),
-    "A code is waiting to be scanned. Open the link and scan it with the phone that has this WhatsApp.",
+    "A code is waiting to be scanned. Ask me to connect WhatsApp and I will show it here, or open the link and scan it there with the phone that has this WhatsApp.",
   );
   assert.equal(
     connectionNextStep({ state: "connecting" }, noScan),
@@ -162,7 +162,7 @@ test("an unfinished WhatsApp Business sign-up is finished in the console, never 
 test("a workspace with no line is told how to connect one", () => {
   assert.equal(
     connectionNextStep({ state: "not_connected" }, scan),
-    "No WhatsApp line is connected to this workspace yet. Open the link and scan the code with the phone that has the WhatsApp to connect.",
+    "No WhatsApp line is connected to this workspace yet. Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has the WhatsApp to connect.",
   );
   assert.equal(
     connectionNextStep({ state: "not_connected" }, noScan),

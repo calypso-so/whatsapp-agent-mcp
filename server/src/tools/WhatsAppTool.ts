@@ -3,21 +3,28 @@ import {
   McpTool,
   type ToolLogger,
 } from "@calypsohq/elephant-mcp-server/kit";
+import type { WhatsAppPairing } from "../api/WhatsAppPairing.js";
 import type { WhatsAppReads } from "../api/WhatsAppReads.js";
 import { READ } from "../groups.js";
 
-/** What every tool is handed for one request: a logger and the caller's reads. */
+/**
+ * What every tool is handed for one request: a logger, the caller's reads,
+ * and, for a caller signed in with a Calypso account, the pairing door.
+ */
 export type WhatsAppContext = {
   readonly log: ToolLogger;
   readonly reads: WhatsAppReads;
+  /** Absent for a project-key caller: there is no person to pair for. */
+  readonly pairing?: WhatsAppPairing;
 };
 
 /**
- * One WhatsApp Agent tool.
+ * One WhatsApp Agent tool that reads.
  *
- * That it only reads is said once, here: the group every tool belongs to and
- * the three hints a client and a directory review look at. A subclass names
- * itself, words its inputs and says which read answers it.
+ * That it only reads is said once, here: the group every reading tool belongs
+ * to and the three hints a client and a directory review look at. A subclass
+ * names itself, words its inputs and says which read answers it. The one tool
+ * that changes something (`ConnectLineTool`) does not extend this class.
  */
 export abstract class WhatsAppTool<
   Shape extends InputShape = InputShape,

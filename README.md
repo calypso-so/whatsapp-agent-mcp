@@ -92,12 +92,13 @@ Disconnect any time from **API Keys** in Calypso. The connection ends with the k
 
 ## Tools
 
-One scope, `whatsapp:read`, and ten tools. Every one is marked read-only.
+Two scopes, `whatsapp:read` and `whatsapp:connect`, and eleven tools. Ten are marked read-only; one, `whatsapp-connect-line`, pairs your own WhatsApp phone when you ask.
 
 | Tool | What it returns |
 |---|---|
 | `whatsapp-overview` | Every board at a glance, the Inbox, the longest wait, and whether the team is open now |
-| `whatsapp-connection-status` | Whether the WhatsApp line is connected, and when a QR scan is the fix, the link you open to scan it |
+| `whatsapp-connection-status` | Whether the WhatsApp line is connected, and whether a QR scan is the fix |
+| `whatsapp-connect-line` | The QR code that pairs your phone, shown in the chat with the seconds it is good for and the link to the same code; ask again until it says connected |
 | `whatsapp-list-boards` | Boards with their columns, and whether the agent and follow-ups are on |
 | `whatsapp-list-chats` | Open chats, filtered by board, column, state, owner, recency or minutes waiting |
 | `whatsapp-find-chat` | Open chats by name, phone digits or last message; a full phone number is looked up directly |
@@ -111,7 +112,7 @@ Two prompts ship with it: `whatsapp-morning-brief` and `whatsapp-get-started`.
 
 ## What it does not do
 
-- It does not send, reply, move, assign or close. There is no tool for any of them.
+- It does not send, reply, move, assign or close. There is no tool for any of them. Pairing your own phone is the one thing it changes, and it reaches no customer.
 - It does not return media. An attachment is named by its kind (`image`, `audio`, `video`, `document`).
 - It does not search closed chats by name. Closed conversations are listed by period and teammate, and a full phone number is looked up directly.
 - It lists what the board shows: the newest 500 waiting and 500 taken chats.
@@ -137,7 +138,7 @@ server verifies the token, unseals the key ──▶ api.calypso.so/v1/whatsapp/
 
 Authentication, the stateless endpoint, the rate limiter and the tool base classes come from
 [`@calypsohq/elephant-mcp-server/kit`](https://github.com/calypso-so/elephant-mcp/tree/main/server#kit),
-the kit Calypso's MCP servers share. This repo adds the ten tools and their wording.
+the kit Calypso's MCP servers share. This repo adds the eleven tools and their wording.
 
 ## Run it locally
 
@@ -173,7 +174,7 @@ npm run lint && npm run typecheck && npm test && npm run smoke
 
 | Path | What it is |
 |---|---|
-| [`server/src/tools/`](server/src/tools/) | One class per tool; `WhatsAppTool` says once that every tool only reads |
+| [`server/src/tools/`](server/src/tools/) | One class per tool; `WhatsAppTool` says once that the reading tools only read; `ConnectLineTool` is the one that pairs a phone |
 | [`server/src/api/WhatsAppReads.ts`](server/src/api/WhatsAppReads.ts) | Which Calypso API route answers each question |
 | [`server/src/preset.ts`](server/src/preset.ts) | The endpoint, its scope, its tools and what every caller is told |
 | [`server/src/server.ts`](server/src/server.ts) | Wiring: who may call, the endpoint, the HTTP router |

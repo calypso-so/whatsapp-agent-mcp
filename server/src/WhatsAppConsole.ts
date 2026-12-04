@@ -46,3 +46,8 @@ export function pairingUrl(
 export function channelsUrl(env: NodeJS.ProcessEnv = process.env): string {
   return `${consoleUrl(env)}/channels`;
 }
+
+/** Where a person sees the workspace's plan and chooses a paid one. */
+export function billingUrl(env: NodeJS.ProcessEnv = process.env): string {
+  return `${consoleUrl(env)}/project/billing/whatsapp`;
+}

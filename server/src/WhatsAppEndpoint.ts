@@ -7,14 +7,15 @@ import {
   type UsageNotices,
 } from "@calypsohq/elephant-mcp-server/kit";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { WhatsAppTool } from "./tools/WhatsAppTool.js";
+import type { WhatsAppAgentTool } from "./preset.js";
+import { consoleUrl } from "./WhatsAppConsole.js";
 import {
   createWhatsAppMcpServer,
   type PackageInfo,
 } from "./WhatsAppMcpServer.js";
 
 export type WhatsAppEndpointOptions = {
-  readonly preset: ToolPreset<WhatsAppTool>;
+  readonly preset: ToolPreset<WhatsAppAgentTool>;
   readonly authenticator: BearerAuthenticator;
   readonly limiter: RateLimiter;
   readonly apiBaseUrl: string;
@@ -27,10 +28,12 @@ export type WhatsAppEndpointOptions = {
  * WhatsApp Agent served over stateless Streamable HTTP.
  *
  * Authentication, the request budget and the transport are the kit's. This
- * class adds the one step that is ours: a server bound to the caller's key.
+ * class adds the one step that is ours: a server bound to the caller's key,
+ * and, for a person signed in with a Calypso account, to the pairing door
+ * their own token opens.
  */
 export class WhatsAppEndpoint extends StatelessMcpEndpoint<
-  ToolPreset<WhatsAppTool>
+  ToolPreset<WhatsAppAgentTool>
 > {
   constructor(private readonly options: WhatsAppEndpointOptions) {
     super(options);
@@ -45,6 +48,15 @@ export class WhatsAppEndpoint extends StatelessMcpEndpoint<
       scopes: credential.scopes,
       grant: credential.grant,
       notices: this.options.notices,
+      ...(credential.accessToken && credential.grant?.team
+        ? {
+            pairing: {
+              consoleOrigin: consoleUrl(),
+              teamId: credential.grant.team,
+              accessToken: credential.accessToken,
+            },
+          }
+        : {}),
     });
   }
 }

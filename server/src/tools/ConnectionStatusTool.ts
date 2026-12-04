@@ -6,16 +6,16 @@ import { type WhatsAppContext, WhatsAppTool } from "./WhatsAppTool.js";
  * `whatsapp-connection-status`: whether the line is connected, and the link
  * to pair it when a QR scan is the fix.
  *
- * It hands over a link and nothing else. The QR code never passes through
- * this server, and a code, a password or a phone number typed into a chat
- * would be read by the model and kept in the conversation, so this tool has
- * no input that could carry one.
+ * It reads and hands over a link; the code itself is `whatsapp-connect-line`'s
+ * to show. A code, a password or a phone number typed into a chat would be
+ * read by the model and kept in the conversation, so this tool has no input
+ * that could carry one.
  */
 export class ConnectionStatusTool extends WhatsAppTool {
   readonly name = "whatsapp-connection-status";
   readonly title = "WhatsApp connection";
   readonly description =
-    "Whether the team's WhatsApp line is connected, as the console shows it. `state` is `connected`; `paused` (connected, and new conversations are paused); `reconnecting` (it is coming back by itself); `disconnected` (the line dropped and needs a new scan); `connecting` (a QR code is waiting to be scanned); `setup_pending` (a WhatsApp Business sign-up was started and not finished); or `not_connected`. It also returns the kind of line (`line`), whether new conversations are coming in, when the line last connected and last dropped, and `as_of`, the time the state was last reported: it is not a live probe. When a QR scan is the fix, `pairing_link` is the link the user opens in a browser to see the code and scan it with their phone; a workspace on the WhatsApp Business connection gets no such link and is sent to the console instead. `next_step` is what to tell the user, and is absent when the line is connected. Use it when the user asks whether WhatsApp is connected, or when the boards come back empty or stale. It changes nothing: nothing is paired until the user scans the code on that page. It never asks for and never accepts a code, a password or a phone number in the chat; if the user offers one, tell them not to share it and give them the link instead.";
+    "Whether the team's WhatsApp line is connected, as the console shows it. `state` is `connected`; `paused` (connected, and new conversations are paused); `reconnecting` (it is coming back by itself); `disconnected` (the line dropped and needs a new scan); `connecting` (a QR code is waiting to be scanned); `setup_pending` (a WhatsApp Business sign-up was started and not finished); or `not_connected`. It also returns the kind of line (`line`), whether new conversations are coming in, when the line last connected and last dropped, and `as_of`, the time the state was last reported: it is not a live probe. When a QR scan is the fix (`can_pair_by_qr`), call whatsapp-connect-line to show the code here; `pairing_link` is the page that shows the same code in a browser. A workspace on the WhatsApp Business connection gets no such link and is sent to the console instead. `next_step` is what to tell the user, and is absent when the line is connected. Use it when the user asks whether WhatsApp is connected, or when the boards come back empty or stale. It changes nothing: nothing is paired until the user scans the code on that page. It never asks for and never accepts a code, a password or a phone number in the chat; if the user offers one, tell them not to share it and give them the link instead.";
   readonly inputSchema = {};
   protected readonly failure = "Could not read the connection.";
 

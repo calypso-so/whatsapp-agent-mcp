@@ -58,7 +58,7 @@ async function connect(scopes) {
 
 const json = (result) => JSON.parse(result.content[0].text);
 
-test("it offers ten tools, and every one only reads", async () => {
+test("it offers eleven tools: ten that read, and the one that pairs a phone", async () => {
   const client = await connect();
   const { tools } = await client.listTools();
   assert.deepEqual(
@@ -66,6 +66,7 @@ test("it offers ten tools, and every one only reads", async () => {
     [
       "whatsapp-overview",
       "whatsapp-connection-status",
+      "whatsapp-connect-line",
       "whatsapp-list-boards",
       "whatsapp-list-chats",
       "whatsapp-find-chat",
@@ -77,15 +78,43 @@ test("it offers ten tools, and every one only reads", async () => {
     ],
   );
   for (const tool of tools) {
-    assert.deepEqual(
-      tool.annotations,
-      { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-      tool.name,
-    );
+    if (tool.name === "whatsapp-connect-line") {
+      assert.deepEqual(
+        tool.annotations,
+        {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+        tool.name,
+      );
+    } else {
+      assert.deepEqual(
+        tool.annotations,
+        { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+        tool.name,
+      );
+    }
     assert.ok(tool.title && tool.description.length > 60, tool.name);
     assert.doesNotMatch(tool.name, /send|reply|move|assign|close|delete/);
   }
   await client.close();
+});
+
+test("a connection made before pairing from the chat is offered the ten reads and told to reconnect", async () => {
+  const client = await connect(["whatsapp:read"]);
+  const { tools } = await client.listTools();
+  assert.equal(tools.length, 10);
+  assert.ok(!tools.some((tool) => tool.name === "whatsapp-connect-line"));
+  assert.match(client.getInstructions(), /cannot show the QR code/);
+  assert.match(client.getInstructions(), /reconnecting WhatsApp Agent once/);
+  await client.close();
+
+  const full = await connect(["whatsapp:read", "whatsapp:connect"]);
+  assert.equal((await full.listTools()).tools.length, 11);
+  assert.match(full.getInstructions(), /call whatsapp-connect-line/);
+  await full.close();
 });
 
 test("it tells every caller that it never messages customers", async () => {
@@ -325,7 +354,7 @@ test("the connection is told as the API's facts, a link when a scan is the fix, 
       {
         pairing_link: PAIRING_LINK,
         next_step:
-          "The line dropped on 3 December 2026 at 09:12 UTC. Open the link and scan the code with the phone that has this WhatsApp.",
+          "The line dropped on 3 December 2026 at 09:12 UTC. Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has this WhatsApp.",
       },
     ],
     [
@@ -333,7 +362,7 @@ test("the connection is told as the API's facts, a link when a scan is the fix, 
       {
         pairing_link: PAIRING_LINK,
         next_step:
-          "A code is waiting to be scanned, as last reported on 3 December 2026 at 09:12 UTC. Open the link and scan it with the phone that has this WhatsApp.",
+          "A code is waiting to be scanned, as last reported on 3 December 2026 at 09:12 UTC. Ask me to connect WhatsApp and I will show it here, or open the link and scan it there with the phone that has this WhatsApp.",
       },
     ],
     [
@@ -356,7 +385,7 @@ test("the connection is told as the API's facts, a link when a scan is the fix, 
       {
         pairing_link: PAIRING_LINK,
         next_step:
-          "No WhatsApp line is connected to this workspace yet. Open the link and scan the code with the phone that has the WhatsApp to connect.",
+          "No WhatsApp line is connected to this workspace yet. Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has the WhatsApp to connect.",
       },
     ],
   ];
