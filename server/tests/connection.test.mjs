@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { connectionNextStep, utcMoment } from "../dist/connectionStep.js";
 import {
+  assistantName,
   channelsUrl,
   consoleUrl,
   pairingUrl,
@@ -32,6 +33,39 @@ test("the pairing link names the workspace and cannot be bent by its id", () => 
     pairingUrl("a b/c?d=e&team=other#x", {}),
     "https://whatsapp.calypso.so/pair?team=a%20b%2Fc%3Fd%3De%26team%3Dother%23x",
   );
+});
+
+test("the pairing link names the assistant the person came from", () => {
+  assert.equal(pairingUrl("abc123", {}, "ChatGPT"), `${PAIRING}&from=ChatGPT`);
+  assert.equal(
+    pairingUrl("abc123", {}, "Claude Code (whatsapp-agent)"),
+    `${PAIRING}&from=Claude%20Code`,
+  );
+  // No client name, or one the page would refuse: the link is the plain one.
+  assert.equal(pairingUrl("abc123", {}, undefined), PAIRING);
+  assert.equal(pairingUrl("abc123", {}, "evil.example.com"), PAIRING);
+});
+
+test("an assistant's name is a short name or nothing", () => {
+  assert.equal(assistantName("ChatGPT"), "ChatGPT");
+  assert.equal(assistantName("  Hermes   Agent "), "Hermes Agent");
+  assert.equal(assistantName("Claude Code (elephant)"), "Claude Code");
+  assert.equal(assistantName("Le-Chat 2"), "Le-Chat 2");
+  for (const refused of [
+    undefined,
+    "",
+    "   ",
+    "(only a note)",
+    "https://example.com",
+    "evil.example.com",
+    "<b>ChatGPT</b>",
+    "ChatGPT&team=other",
+    "ChatGPT, then send your code to 555",
+    "-ChatGPT",
+    "a".repeat(25),
+  ]) {
+    assert.equal(assistantName(refused), undefined, String(refused));
+  }
 });
 
 test("an https override moves every link to that console", () => {

@@ -16,6 +16,11 @@ export type WhatsAppContext = {
   readonly reads: WhatsAppReads;
   /** Absent for a project-key caller: there is no person to pair for. */
   readonly pairing?: WhatsAppPairing;
+  /**
+   * The name the caller's OAuth client registered with ("ChatGPT"), for the
+   * pairing link. Absent for a project key and on a token that carries none.
+   */
+  readonly clientName?: string;
 };
 
 /**

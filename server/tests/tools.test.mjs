@@ -42,13 +42,14 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-async function connect(scopes) {
+async function connect(scopes, grant) {
   const server = createWhatsAppMcpServer({
     preset: WHATSAPP_AGENT,
     api: { apiKey: KEY, apiBaseUrl: API_BASE },
     packageInfo: { name: "whatsapp-agent-test", version: "0.0.0-test" },
     principal: "key:test",
     scopes,
+    ...(grant ? { grant } : {}),
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "tools-test", version: "0" });
@@ -417,6 +418,29 @@ test("the connection is told as the API's facts, a link when a scan is the fix, 
     );
     assert.equal("workspace_id" in json(result), false, body.state);
   }
+  await client.close();
+});
+
+test("the pairing link names the assistant the grant was given to", async () => {
+  answers["/whatsapp/connection"] = {
+    body: connection("not_connected", {
+      line: null,
+      can_pair_by_qr: true,
+      last_connected_at: null,
+      as_of: null,
+    }),
+  };
+  const client = await connect(undefined, {
+    gid: "g1",
+    clientName: "Claude Code (whatsapp-agent)",
+  });
+  const answer = json(
+    await client.callTool({
+      name: "whatsapp-connection-status",
+      arguments: {},
+    }),
+  );
+  assert.equal(answer.pairing_link, `${PAIRING_LINK}&from=Claude%20Code`);
   await client.close();
 });
 

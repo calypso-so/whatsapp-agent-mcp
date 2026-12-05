@@ -322,13 +322,14 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-async function connect(withPairing = true) {
+async function connect(withPairing = true, grant = undefined) {
   const server = createWhatsAppMcpServer({
     preset: WHATSAPP_AGENT,
     api: { apiKey: "sk-0123456789abcdef0123", apiBaseUrl: API_BASE },
     packageInfo: { name: "whatsapp-agent-test", version: "0.0.0-test" },
     principal: "grant:g1",
     scopes: ["whatsapp:read", "whatsapp:connect"],
+    ...(grant ? { grant } : {}),
     ...(withPairing
       ? {
           pairing: {
@@ -349,6 +350,17 @@ const call = (client) =>
   client.callTool({ name: "whatsapp-connect-line", arguments: {} });
 const textOf = (result) =>
   JSON.parse(result.content.find((block) => block.type === "text").text);
+
+test("the code's link names the assistant the person came from", async () => {
+  const client = await connect(true, {
+    gid: "g1",
+    team: "team-1",
+    clientName: "ChatGPT",
+  });
+  const answer = textOf(await call(client));
+  assert.equal(answer.pairing_link, `${links.pairing}&from=ChatGPT`);
+  await client.close();
+});
 
 test("a first code comes back as a picture first, then the words, the seconds and the link", async () => {
   const client = await connect();

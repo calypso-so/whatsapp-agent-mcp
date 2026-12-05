@@ -69,6 +69,9 @@ export function createWhatsAppMcpServer(
     ...(options.pairing
       ? { pairing: new WhatsAppPairing(options.pairing) }
       : {}),
+    ...(options.grant?.clientName
+      ? { clientName: options.grant.clientName }
+      : {}),
   };
   const { notices } = options;
   for (const tool of preset.toolsFor(grant)) {

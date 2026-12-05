@@ -43,7 +43,9 @@ export class ConnectionStatusTool extends WhatsAppTool {
     };
     const workspaceId = ConnectionStatusTool.text(read.workspace_id);
     const pairing =
-      facts.can_pair_by_qr && workspaceId ? pairingUrl(workspaceId) : undefined;
+      facts.can_pair_by_qr && workspaceId
+        ? pairingUrl(workspaceId, process.env, context.clientName)
+        : undefined;
     const nextStep = connectionNextStep(facts, {
       pairing,
       channels: channelsUrl(),

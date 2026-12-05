@@ -48,7 +48,10 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
 
   protected async run(_args: Record<string, never>, context: WhatsAppContext) {
     const connection = await this.connection(context);
-    const links = ConnectLineTool.links(connection.workspaceId);
+    const links = ConnectLineTool.links(
+      connection.workspaceId,
+      context.clientName,
+    );
     if (connection.connected)
       return this.answer({ kind: "already_connected" }, links);
     if (!connection.canPairByQr)
@@ -152,12 +155,13 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
     };
   }
 
-  private static links(workspaceId: string): PairingLinks {
+  private static links(workspaceId: string, clientName?: string): PairingLinks {
+    const pairing = pairingUrl(workspaceId, process.env, clientName);
     return {
-      pairing: pairingUrl(workspaceId),
+      pairing,
       channels: channelsUrl(),
       billing: billingUrl(),
-      reconnect: pairingUrl(workspaceId),
+      reconnect: pairing,
     };
   }
 }

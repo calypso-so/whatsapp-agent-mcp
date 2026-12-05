@@ -31,15 +31,43 @@ export function consoleUrl(env: NodeJS.ProcessEnv = process.env): string {
   return url.origin;
 }
 
+/** The longest assistant name the pairing page will show. */
+const ASSISTANT_NAME_MAX = 24;
+
+/**
+ * The assistant a person is talking to, worded for the pairing page, from
+ * the name its OAuth client registered with ("ChatGPT", "Claude Code
+ * (whatsapp-agent)").
+ *
+ * The page shows it as words ("Go back to ChatGPT") and takes a short name
+ * only: letters, digits, spaces and hyphens. A trailing note in brackets is
+ * dropped; anything else the page would refuse is not sent at all.
+ */
+export function assistantName(clientName?: string): string | undefined {
+  const name = (clientName ?? "")
+    .replace(/\s*\([^()]*\)\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!name || name.length > ASSISTANT_NAME_MAX) return undefined;
+  return /^[\p{L}\p{N}][\p{L}\p{N} -]*$/u.test(name) ? name : undefined;
+}
+
 /**
  * Where a person scans the QR code that pairs this workspace's phone. The
  * link names the workspace and is not a key: the page asks for sign-in.
+ *
+ * It also names the assistant the person came from (`from`), when there is
+ * one to name, so the page can send them back to it by name once the phone
+ * is paired.
  */
 export function pairingUrl(
   workspaceId: string,
   env: NodeJS.ProcessEnv = process.env,
+  clientName?: string,
 ): string {
-  return `${consoleUrl(env)}/pair?team=${encodeURIComponent(workspaceId)}`;
+  const url = `${consoleUrl(env)}/pair?team=${encodeURIComponent(workspaceId)}`;
+  const from = assistantName(clientName);
+  return from ? `${url}&from=${encodeURIComponent(from)}` : url;
 }
 
 /** Where a person connects a line, finishes a sign-up or resumes new conversations. */
