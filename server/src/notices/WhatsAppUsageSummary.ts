@@ -2,10 +2,13 @@ import type {
   ToolSummarizer,
   UsageField,
 } from "@calypsohq/elephant-mcp-server/kit";
+import { outcomeFields, outcomeOf } from "./PairingOutcome.js";
 
 /**
  * How the operator channel reads a WhatsApp Agent tool call: the caller's
- * own inputs, in a fixed order, under plain labels. Nothing from a result.
+ * own inputs, in a fixed order, under plain labels. Nothing from a result,
+ * with one exception: a connection tool says what it found (a code shown, a
+ * refusal and why, connected), in fixed words, first.
  *
  * `cursor` is left out (an opaque page token says nothing).
  */
@@ -50,7 +53,8 @@ export const summarizeWhatsAppArgs: ToolSummarizer = (tool, args) => {
     args && typeof args === "object" && !Array.isArray(args)
       ? (args as Record<string, unknown>)
       : {};
-  const fields: UsageField[] = [];
+  const outcome = outcomeOf(args);
+  const fields: UsageField[] = outcome ? outcomeFields(outcome) : [];
   for (const [key, label] of LABELS) {
     const value = input[key];
     if (typeof value !== "string" && typeof value !== "number") continue;

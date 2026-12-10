@@ -1,0 +1,155 @@
+import type { UsageField } from "@calypsohq/elephant-mcp-server/kit";
+import type { PairingRefusal } from "../api/WhatsAppPairing.js";
+import { MAX_CODES } from "../pairing/PairingStep.js";
+
+/**
+ * What a connection tool found, for the operator channel.
+ *
+ * A refusal is a normal answer to the person, so the post's "ok" says nothing
+ * about it. Each place `whatsapp-connect-line` can end records one of these,
+ * and the post says it in a few fixed words. Only states, counts and reasons:
+ * never the code, the pairing link or a phone number.
+ */
+export type CodeShown = "first" | "renewed" | "restarted" | "reused";
+
+export type ToolOutcome =
+  | { readonly kind: "already_connected" }
+  | { readonly kind: "use_channels" }
+  | { readonly kind: "no_token" }
+  | { readonly kind: "connected"; readonly lineBefore?: string }
+  | { readonly kind: "connecting"; readonly lineBefore?: string }
+  | {
+      readonly kind: "too_many";
+      readonly attempt: number;
+      readonly lineBefore?: string;
+    }
+  | {
+      readonly kind: "code";
+      readonly attempt: number;
+      readonly seconds: number;
+      readonly code: CodeShown;
+      readonly lineBefore?: string;
+    }
+  | {
+      readonly kind: "refused";
+      readonly reason: PairingRefusal;
+      /** The console's HTTP status; null when it did not answer at all. */
+      readonly httpStatus: number | null;
+      readonly lineBefore?: string;
+    }
+  | {
+      readonly kind: "connection";
+      readonly connected: boolean;
+      readonly state: string;
+      readonly canPairByQr: boolean;
+    };
+
+/** The key a call's outcome travels under, beside the caller's own inputs. */
+export const OUTCOME: unique symbol = Symbol("whatsapp.outcome");
+
+/**
+ * Keeps each call's outcome from the tool to the post, keyed by the call's
+ * own input object, which the tool and the report both receive. Recording
+ * never fails a call, and a call that recorded nothing is reported exactly
+ * as it was before.
+ */
+export class ToolOutcomes {
+  private readonly byCall = new WeakMap<object, ToolOutcome>();
+
+  record(call: unknown, outcome: ToolOutcome): void {
+    try {
+      if (call && typeof call === "object") this.byCall.set(call, outcome);
+    } catch {
+      // A note for the operator channel must never break the tool.
+    }
+  }
+
+  /** The call's inputs with its outcome attached, or the inputs untouched. */
+  attach(call: unknown): unknown {
+    try {
+      if (!call || typeof call !== "object") return call;
+      const outcome = this.byCall.get(call);
+      return outcome ? { ...call, [OUTCOME]: outcome } : call;
+    } catch {
+      return call;
+    }
+  }
+}
+
+const REFUSALS: Record<PairingRefusal, string> = {
+  full: "free lines full",
+  unentitled: "no active plan",
+  forbidden: "not allowed for this workspace",
+  unauthorized: "sign-in predates pairing",
+  unavailable: "pairing service error",
+};
+
+const CODES: Record<CodeShown, string> = {
+  first: "first",
+  renewed: "renewed",
+  restarted: "new pairing",
+  reused: "same code again",
+};
+
+/** A state name as the runtime or the console wrote it, kept to a short plain token. */
+export function stateName(value: unknown, fallback: string): string {
+  const name =
+    typeof value === "string"
+      ? value
+          .toLowerCase()
+          .replace(/[^a-z0-9_ -]/g, "")
+          .trim()
+          .slice(0, 40)
+      : "";
+  return name || fallback;
+}
+
+function said(outcome: ToolOutcome): string {
+  switch (outcome.kind) {
+    case "already_connected":
+      return "Already connected";
+    case "use_channels":
+      return "No code · WhatsApp Business connection";
+    case "no_token":
+      return "No code · signed in with a project key";
+    case "connected":
+      return "Connected";
+    case "connecting":
+      return "Phone is connecting";
+    case "too_many":
+      return `⚠️ Stopped · ${MAX_CODES} codes shown, none scanned`;
+    case "code":
+      return `Code shown · attempt ${outcome.attempt} of ${MAX_CODES} · ${outcome.seconds} s left · ${CODES[outcome.code]}`;
+    case "refused": {
+      if (outcome.httpStatus === null)
+        return "⚠️ Refused · pairing service did not answer";
+      return `⚠️ Refused · ${REFUSALS[outcome.reason]} (HTTP ${outcome.httpStatus})`;
+    }
+    case "connection": {
+      if (outcome.connected) return "Connected";
+      const fix = outcome.canPairByQr ? "scan needed" : "managed in Channels";
+      return `Not connected · ${outcome.state} · ${fix}`;
+    }
+  }
+}
+
+/** The post's fields for an outcome: what happened, then the line's state before the tool acted. */
+export function outcomeFields(outcome: ToolOutcome): UsageField[] {
+  const fields: UsageField[] = [
+    {
+      label: outcome.kind === "connection" ? "Connection" : "Pairing",
+      value: said(outcome),
+    },
+  ];
+  if ("lineBefore" in outcome && outcome.lineBefore) {
+    fields.push({ label: "Line before", value: outcome.lineBefore });
+  }
+  return fields;
+}
+
+/** The outcome a report carries, if its tool recorded one. */
+export function outcomeOf(args: unknown): ToolOutcome | null {
+  if (!args || typeof args !== "object") return null;
+  const outcome = (args as { [OUTCOME]?: ToolOutcome })[OUTCOME];
+  return outcome && typeof outcome === "object" ? outcome : null;
+}

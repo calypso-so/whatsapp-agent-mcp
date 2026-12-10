@@ -25,6 +25,8 @@ export class PairingRefused extends Error {
   constructor(
     readonly kind: PairingRefusal,
     detail: string,
+    /** The console's HTTP status; null when it did not answer at all. */
+    readonly httpStatus: number | null = null,
   ) {
     super(detail);
     this.name = "PairingRefused";
@@ -110,11 +112,12 @@ export class WhatsAppPairing {
         ? body.statusMessage
         : `HTTP ${status}`;
     if (status === 409 && code === "free_line_capacity_full") {
-      return new PairingRefused("full", detail);
+      return new PairingRefused("full", detail, status);
     }
-    if (status === 402) return new PairingRefused("unentitled", detail);
-    if (status === 403) return new PairingRefused("forbidden", detail);
-    if (status === 401) return new PairingRefused("unauthorized", detail);
-    return new PairingRefused("unavailable", detail);
+    if (status === 402) return new PairingRefused("unentitled", detail, status);
+    if (status === 403) return new PairingRefused("forbidden", detail, status);
+    if (status === 401)
+      return new PairingRefused("unauthorized", detail, status);
+    return new PairingRefused("unavailable", detail, status);
   }
 }

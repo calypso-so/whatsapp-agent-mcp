@@ -6,6 +6,7 @@ import {
 import type { WhatsAppPairing } from "../api/WhatsAppPairing.js";
 import type { WhatsAppReads } from "../api/WhatsAppReads.js";
 import { READ } from "../groups.js";
+import type { ToolOutcomes } from "../notices/PairingOutcome.js";
 
 /**
  * What every tool is handed for one request: a logger, the caller's reads,
@@ -21,6 +22,8 @@ export type WhatsAppContext = {
    * pairing link. Absent for a project key and on a token that carries none.
    */
   readonly clientName?: string;
+  /** Where a connection tool leaves what it found, for the operator channel. */
+  readonly outcomes?: ToolOutcomes;
 };
 
 /**

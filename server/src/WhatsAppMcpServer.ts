@@ -10,6 +10,7 @@ import {
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WhatsAppPairing } from "./api/WhatsAppPairing.js";
 import { WhatsAppReads } from "./api/WhatsAppReads.js";
+import { ToolOutcomes } from "./notices/PairingOutcome.js";
 import type { WhatsAppAgentTool } from "./preset.js";
 import { registerPrompts } from "./prompts.js";
 import type { WhatsAppContext } from "./tools/WhatsAppTool.js";
@@ -63,7 +64,9 @@ export function createWhatsAppMcpServer(
       instructions: preset.instructionsFor(grant),
     },
   );
+  const outcomes = new ToolOutcomes();
   const context: WhatsAppContext = {
+    outcomes,
     log: new ToolLogger(server, options.principal),
     reads: new WhatsAppReads(options.api),
     ...(options.pairing
@@ -84,6 +87,8 @@ export function createWhatsAppMcpServer(
         ((report) =>
           notices.toolCalled({
             ...report,
+            // What a connection tool found travels beside the caller's inputs.
+            args: outcomes.attach(report.args),
             principal: options.principal,
             scopes: options.scopes ?? [],
             grant: options.grant,

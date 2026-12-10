@@ -1,4 +1,5 @@
 import { connectionNextStep } from "../connectionStep.js";
+import { stateName } from "../notices/PairingOutcome.js";
 import { channelsUrl, pairingUrl } from "../WhatsAppConsole.js";
 import { type WhatsAppContext, WhatsAppTool } from "./WhatsAppTool.js";
 
@@ -19,7 +20,7 @@ export class ConnectionStatusTool extends WhatsAppTool {
   readonly inputSchema = {};
   protected readonly failure = "Could not read the connection.";
 
-  protected async run(_args: Record<string, never>, context: WhatsAppContext) {
+  protected async run(args: Record<string, never>, context: WhatsAppContext) {
     const answer = await context.reads.connection();
     const read = (answer && typeof answer === "object" ? answer : {}) as Record<
       string,
@@ -41,6 +42,12 @@ export class ConnectionStatusTool extends WhatsAppTool {
       ),
       as_of: ConnectionStatusTool.text(read.as_of),
     };
+    context.outcomes?.record(args, {
+      kind: "connection",
+      connected: facts.connected,
+      state: stateName(state, "unknown"),
+      canPairByQr: facts.can_pair_by_qr,
+    });
     const workspaceId = ConnectionStatusTool.text(read.workspace_id);
     const pairing =
       facts.can_pair_by_qr && workspaceId

@@ -1,6 +1,7 @@
 import { McpTool } from "@calypsohq/elephant-mcp-server/kit";
 import { PairingRefused } from "../api/WhatsAppPairing.js";
 import { CONNECT } from "../groups.js";
+import { stateName, type ToolOutcome } from "../notices/PairingOutcome.js";
 import {
   attemptOf,
   codeExpiresAt,
@@ -46,37 +47,61 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
   };
   protected readonly failure = "Could not start the pairing.";
 
-  protected async run(_args: Record<string, never>, context: WhatsAppContext) {
+  protected async run(args: Record<string, never>, context: WhatsAppContext) {
+    // What this call found, for the operator channel: one note at each place
+    // the call can end. The answer to the person is not touched by it.
+    const note = (outcome: ToolOutcome) =>
+      context.outcomes?.record(args, outcome);
     const connection = await this.connection(context);
     const links = ConnectLineTool.links(
       connection.workspaceId,
       context.clientName,
     );
-    if (connection.connected)
+    if (connection.connected) {
+      note({ kind: "already_connected" });
       return this.answer({ kind: "already_connected" }, links);
-    if (!connection.canPairByQr)
+    }
+    if (!connection.canPairByQr) {
+      note({ kind: "use_channels" });
       return this.answer({ kind: "use_channels" }, links);
-    if (!context.pairing) return this.answer({ kind: "no_token" }, links);
+    }
+    if (!context.pairing) {
+      note({ kind: "no_token" });
+      return this.answer({ kind: "no_token" }, links);
+    }
 
+    // The line's state before this call acted; unknown until the runtime says.
+    let lineBefore: string | undefined;
     try {
       const now = Date.now();
       const before = await context.pairing.status();
+      lineBefore = stateName(before.status, "not started");
       const action = decide(before, now);
-      if (action.kind === "connected")
+      if (action.kind === "connected") {
+        note({ kind: "connected", lineBefore });
         return this.answer({ kind: "connected" }, links);
+      }
 
       const status =
         action.kind === "reuse"
           ? before
           : await context.pairing.pair(action.kind === "fresh");
-      if (isConnected(status)) return this.answer({ kind: "connected" }, links);
+      if (isConnected(status)) {
+        note({ kind: "connected", lineBefore });
+        return this.answer({ kind: "connected" }, links);
+      }
 
       const qr = typeof status.qr === "string" ? status.qr.trim() : "";
-      if (!qr) return this.answer({ kind: "connecting" }, links);
+      if (!qr) {
+        note({ kind: "connecting", lineBefore });
+        return this.answer({ kind: "connecting" }, links);
+      }
 
       const attempt = attemptOf(status);
-      if (attempt > MAX_CODES)
+      if (attempt > MAX_CODES) {
+        note({ kind: "too_many", attempt, lineBefore });
         return this.answer({ kind: "too_many" }, links, attempt);
+      }
 
       const seconds = secondsToSay(
         action.kind === "reuse" ? action.expiresAtMs : codeExpiresAt(status),
@@ -88,6 +113,13 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
           : attempt > 1
             ? { kind: "renewed", seconds }
             : { kind: "first", seconds };
+      note({
+        kind: "code",
+        attempt,
+        seconds,
+        code: action.kind === "reuse" ? "reused" : moment.kind,
+        lineBefore,
+      });
       await context.log.event("info", "Pairing code shown.", {
         tool: this.name,
         attempt,
@@ -110,6 +142,12 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
       };
     } catch (error) {
       if (error instanceof PairingRefused) {
+        note({
+          kind: "refused",
+          reason: error.kind,
+          httpStatus: error.httpStatus,
+          lineBefore,
+        });
         await context.log.event("info", "Pairing refused by the console.", {
           tool: this.name,
           reason: error.kind,
