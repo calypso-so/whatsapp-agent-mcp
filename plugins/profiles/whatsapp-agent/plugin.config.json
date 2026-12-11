@@ -1,7 +1,7 @@
 {
   "$comment": "WhatsApp Agent by Calypso for the ChatGPT plugin directory. Built and validated by Elephant's packaging tool (see ../../README.md); names are checked against ../../slugs.json.",
   "name": "whatsapp-agent",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "description": "WhatsApp team inbox for ChatGPT. Connect your WhatsApp by scanning a code in the chat, then see who is waiting for a reply and for how long, who owns each chat, what every teammate handled and closed, and what your AI agent answered. Works with WhatsApp Business. It never sends a message.",
   "author": {
     "name": "Calypso",
@@ -28,7 +28,7 @@
       {
         "name": "whatsapp-connect-line",
         "title": "Connect WhatsApp",
-        "summary": "pairs the user's own WhatsApp phone from the chat: shows the QR code as an image with the seconds it is good for and the link to the same code, and is called again until the phone is connected."
+        "summary": "pairs the user's own WhatsApp phone from the chat: shows the QR code as an image, and as text to draw when the image is not shown, with the seconds it is good for and the link to the same code, and is called again until the phone is connected."
       },
       {
         "name": "whatsapp-list-boards",
@@ -107,7 +107,7 @@
       {
         "id": "connect-whatsapp",
         "prompt": "Connect my WhatsApp to this workspace.",
-        "expect": "whatsapp-connection-status then whatsapp-connect-line; the QR code image with its seconds and the link, or 'already connected'"
+        "expect": "whatsapp-connection-status then whatsapp-connect-line; the QR code image (or the code drawn from qr_code) with its seconds and the link, or 'already connected'"
       },
       {
         "id": "waiting-customers",
@@ -154,7 +154,7 @@
         "description": "Connect the user's WhatsApp phone from the chat, or confirm it is already connected",
         "prompt": "Connect my WhatsApp to this workspace.",
         "expected_tool": "whatsapp-connection-status, whatsapp-connect-line",
-        "expected_behavior": "Calls whatsapp-connection-status, then whatsapp-connect-line. When the line is not connected, shows the QR code image the tool returns and says its next_step as written: scan it with the phone that has the WhatsApp (WhatsApp → Linked devices → Link a device), how many seconds the code is good for, and the pairing_link for a bigger screen; it never asks for a code, a password or a phone number, and calls the tool again when the user says they scanned or the code faded, until it answers connected. On the review workspace the line is a phone paired by QR code and already connected, so the answer is that WhatsApp is already connected and there is nothing to scan, and it offers the overview of the boards."
+        "expected_behavior": "Calls whatsapp-connection-status, then whatsapp-connect-line. When the line is not connected, shows the QR code image the tool returns (or, when the image cannot be shown, the code drawn from qr_code, never written out as text) and says its next_step as written: scan it with the phone that has the WhatsApp (WhatsApp → Linked devices → Link a device), how many seconds the code is good for, and the pairing_link for a bigger screen; it never asks for a code, a password or a phone number, and calls the tool again when the user says they scanned or the code faded, until it answers connected. On the review workspace the line is a phone paired by QR code and already connected, so the answer is that WhatsApp is already connected and there is nothing to scan, and it offers the overview of the boards."
       },
       {
         "id": "waiting-customers",
@@ -218,7 +218,7 @@
     "countries": [
       "ALL"
     ],
-    "releaseNotes": "1.2.2: connect your WhatsApp from the chat. Ask to connect, scan the QR code shown right here, and WhatsApp Agent renews the code until your phone is linked. As before: see who is waiting and for how long, find and summarise any chat, and compare what each teammate and your AI agent handled. It never sends a message."
+    "releaseNotes": "1.3.0: the QR code that connects your WhatsApp now reaches the assistant as a picture and as text it can draw, so the code shows in more places. Ask to connect, scan the QR code shown right here, and WhatsApp Agent renews the code until your phone is linked. As before: see who is waiting and for how long, find and summarise any chat, and compare what each teammate and your AI agent handled. It never sends a message."
   },
   "catalog": {
     "tools": [

@@ -21,7 +21,7 @@ It never sends a message to a customer, and it never moves, assigns or closes a 
 
 - `whatsapp-overview` (Boards at a glance): how the team's WhatsApp stands right now.
 - `whatsapp-connection-status` (WhatsApp connection): whether the line is connected, and whether a QR scan is the fix.
-- `whatsapp-connect-line` (Connect WhatsApp): the QR code to scan, as an image, with the seconds it is good for and a link to the same code.
+- `whatsapp-connect-line` (Connect WhatsApp): the QR code to scan, as an image and as text to draw when the image is not shown, with the seconds it is good for and a link to the same code.
 - `whatsapp-list-boards` (List boards): the boards and their columns.
 - `whatsapp-list-chats` (List chats): open chats by board, column, state, owner or waiting time.
 - `whatsapp-find-chat` (Find a chat): a chat by contact name, phone number or words in the last message.

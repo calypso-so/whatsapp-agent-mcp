@@ -33,6 +33,7 @@ Call `whatsapp-connection-status` with no arguments. It reads and changes nothin
 ## Show the code here, or give the link; never ask for a code
 
 - When `can_pair_by_qr` is true and `whatsapp-connect-line` is available, call it when the user wants to connect. It returns the code as an image, `qr_valid_for_seconds` and `next_step`: show the image and say `next_step` as written. The `pairing_link` is the same code on a bigger screen; give it exactly as returned, never built or changed.
+- The answer also carries `qr_code`, the text the image encodes. When the image is not shown to the user, draw `qr_code` as a QR code once and show that. `qr_code` is only for drawing: never write it out as text and never send it anywhere else. It stops working at `qr_expires_at`.
 - When `whatsapp-connect-line` is not available (a connection made before it existed), give the `pairing_link`: the user opens it in a browser, signs in to Calypso if asked, and scans the QR code there. Say that reconnecting WhatsApp Agent once will let the code show here.
 - Nothing is typed into the chat. Do not ask for a code, a password or a phone number, and do not ask the user to paste or describe the QR code. If the user offers one, tell them not to share it here and give them the link instead.
 - When there is no `pairing_link`, do not send the user to a QR code. A workspace on the WhatsApp Business connection is sent to the console at https://whatsapp.calypso.so/channels instead.
