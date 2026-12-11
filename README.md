@@ -98,7 +98,7 @@ Two scopes, `whatsapp:read` and `whatsapp:connect`, and eleven tools. Ten are ma
 |---|---|
 | `whatsapp-overview` | Every board at a glance, the Inbox, the longest wait, and whether the team is open now |
 | `whatsapp-connection-status` | Whether the WhatsApp line is connected, and whether a QR scan is the fix |
-| `whatsapp-connect-line` | The QR code that pairs your phone, shown in the chat with the seconds it is good for and the link to the same code; ask again until it says connected |
+| `whatsapp-connect-line` | The QR code that pairs your phone, shown in the chat with the seconds it is good for and the link to the same code. It comes as a picture and as text an assistant can draw when it cannot show the picture; ask again until it says connected |
 | `whatsapp-list-boards` | Boards with their columns, and whether the agent and follow-ups are on |
 | `whatsapp-list-chats` | Open chats, filtered by board, column, state, owner, recency or minutes waiting |
 | `whatsapp-find-chat` | Open chats by name, phone digits or last message; a full phone number is looked up directly |

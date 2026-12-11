@@ -13,6 +13,7 @@ import {
   type PairingMoment,
   retryHint,
   secondsToSay,
+  TO_SHOW,
 } from "../pairing/PairingStep.js";
 import { qrImage } from "../pairing/QrImage.js";
 import { billingUrl, channelsUrl, pairingUrl } from "../WhatsAppConsole.js";
@@ -24,17 +25,20 @@ import type { WhatsAppContext } from "./WhatsAppTool.js";
  * The one tool that is not read-only. It asks the console to start (or
  * resume) the pairing on the person's behalf and answers with the code as a
  * picture, the seconds it is good for, and the link to the page that shows
- * the same code. Called again it returns the current code or a fresh one,
- * until the line is connected, and then says so. It has no inputs: nothing
- * a person could be asked to type into a chat (a code, a number) exists here.
+ * the same code. The code's own text comes too (`qr_code`), for the agent
+ * whose host does not show a tool's picture: it draws the code itself.
+ * Called again it returns the current code or a fresh one, until the line is
+ * connected, and then says so. It has no inputs: nothing a person could be
+ * asked to type into a chat (a code, a number) exists here.
  */
 export class ConnectLineTool extends McpTool<WhatsAppContext> {
   readonly name = "whatsapp-connect-line";
   readonly title = "Connect WhatsApp";
   readonly description = [
-    "Pairs the user's own WhatsApp phone to the workspace from the chat. Starts the pairing (or picks up the one running) and returns the QR code as an image, `qr_valid_for_seconds`, the `pairing_link` to the page that shows the same code, and `next_step`, the words to say.",
+    "Pairs the user's own WhatsApp phone to the workspace from the chat. Starts the pairing (or picks up the one running) and returns the QR code as an image and as `qr_code`, the text the image encodes, with `qr_valid_for_seconds`, the `pairing_link` to the page that shows the same code, and `next_step`, the words to say.",
     "",
     "Use it when the user asks to connect, pair or reconnect their WhatsApp, or when whatsapp-connection-status says a scan is the fix (`can_pair_by_qr`). Show the image and say `next_step` as written; never describe the code and never ask the user to type, paste or read a code, a password or a phone number.",
+    "When the image is not shown to the user, draw `qr_code` as a QR code and show that. Never write `qr_code` out as text and never send it anywhere else: it is only for drawing, and it stops working at `qr_expires_at`.",
     "Call it again when the user says they scanned, says the code faded, or asks for a new code: it answers `connected` once the phone is linked, or a current or fresh code with new seconds. Stop offering codes when it says so (`next_step` sends the user to the link).",
     "When the workspace uses the WhatsApp Business connection there is no code; the answer says where that connection is managed.",
   ].join("\n");
@@ -136,6 +140,9 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
               ? action.expiresAtMs
               : codeExpiresAt(status) || Date.now() + seconds * 1000,
           ).toISOString(),
+          // The same text the picture encodes, for an agent that draws it.
+          qr_code: qr,
+          to_show: TO_SHOW,
           pairing_link: links.pairing,
           next_step: nextStep(moment, links),
         },

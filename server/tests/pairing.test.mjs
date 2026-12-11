@@ -14,6 +14,7 @@ import {
   MAX_CODES,
   nextStep,
   secondsToSay,
+  TO_SHOW,
 } from "../dist/pairing/PairingStep.js";
 import { QR_IMAGE_WIDTH_PX, qrImage } from "../dist/pairing/QrImage.js";
 import { WHATSAPP_AGENT } from "../dist/preset.js";
@@ -362,6 +363,13 @@ test("the code's link names the assistant the person came from", async () => {
   await client.close();
 });
 
+/** No answer without a code may carry the code's text, or the hint about it. */
+const assertNoCode = (answer, where) => {
+  assert.equal("qr_code" in answer, false, where);
+  assert.equal("to_show" in answer, false, where);
+  assert.ok(!JSON.stringify(answer).includes("secret-pairing-text"), where);
+};
+
 test("a first code comes back as a picture first, then the words, the seconds and the link", async () => {
   const client = await connect();
   const result = await call(client);
@@ -390,8 +398,23 @@ test("a first code comes back as a picture first, then the words, the seconds an
     answer.next_step,
     /Scan this with the phone that has your WhatsApp/,
   );
-  // The code's text is nowhere but in the picture.
-  assert.ok(!JSON.stringify(answer).includes("secret-pairing-text"));
+  // The code's own text comes too, the same text the picture reads back to,
+  // for the agent whose host does not show the picture and draws the code.
+  assert.equal(answer.qr_code, QR);
+  assert.equal(answer.to_show, TO_SHOW);
+  assert.deepEqual(Object.keys(answer), [
+    "state",
+    "attempt",
+    "qr_valid_for_seconds",
+    "qr_expires_at",
+    "qr_code",
+    "to_show",
+    "pairing_link",
+    "next_step",
+  ]);
+  // The text is in the answer once, and in no other field of it.
+  const { qr_code: _code, ...rest } = answer;
+  assert.ok(!JSON.stringify(rest).includes("secret-pairing-text"));
   // Status first, then a pairing started: no fresh socket for a line never paired.
   assert.deepEqual(proxy.calls, [
     "GET /api/channel-runtime/v1/channels/whatsapp_qr/sessions/team-1",
@@ -405,6 +428,8 @@ test("a code still good is shown as it is, with no second request to the runtime
   const client = await connect();
   const answer = textOf(await call(client));
   assert.equal(answer.state, "pairing");
+  assert.equal(answer.qr_code, QR);
+  assert.equal(answer.to_show, TO_SHOW);
   assert.deepEqual(proxy.calls, [
     "GET /api/channel-runtime/v1/channels/whatsapp_qr/sessions/team-1",
   ]);
@@ -441,6 +466,7 @@ test("after six codes the picture stops and the link carries the pairing", async
   const answer = textOf(result);
   assert.equal(answer.attempt, 7);
   assert.match(answer.next_step, /6 codes without a scan/);
+  assertNoCode(answer, "too many codes");
   await client.close();
 });
 
@@ -455,6 +481,7 @@ test("a connected line, before or after the scan, gets no picture and the right 
   let answer = textOf(await call(client));
   assert.equal(answer.state, "connected");
   assert.match(answer.next_step, /already connected/);
+  assertNoCode(answer, "already connected");
   assert.equal(proxy.calls, undefined);
   await client.close();
 
@@ -469,6 +496,7 @@ test("a connected line, before or after the scan, gets no picture and the right 
   answer = textOf(await call(client));
   assert.equal(answer.state, "connected");
   assert.match(answer.next_step, /Your WhatsApp is connected/);
+  assertNoCode(answer, "connected after the scan");
   await client.close();
 });
 
@@ -477,6 +505,7 @@ test("a workspace on the WhatsApp Business connection gets no code and is sent t
   const client = await connect();
   const answer = textOf(await call(client));
   assert.match(answer.next_step, /WhatsApp Business connection/);
+  assertNoCode(answer, "WhatsApp Business connection");
   assert.equal(proxy.calls, undefined);
   await client.close();
 });
@@ -507,6 +536,7 @@ test("the console's refusals are said in words, with the way forward", async () 
     assert.equal(answer.reason, reason);
     assert.match(answer.next_step, words);
     assert.equal(answer.pairing_link, links.pairing);
+    assertNoCode(answer, reason);
     await client.close();
   }
 });
@@ -515,6 +545,44 @@ test("a project-key caller is sent to the page: there is no person's token to pa
   const client = await connect(false);
   const answer = textOf(await call(client));
   assert.match(answer.next_step, /signed in with a project key/);
+  assertNoCode(answer, "project key");
   assert.equal(proxy.calls, undefined);
   await client.close();
+});
+
+test("a phone still connecting gets no code and no text of one", async () => {
+  proxy.status = { status: "connecting" };
+  proxy.pair = { status: "connecting" };
+  const client = await connect();
+  const result = await call(client);
+  assert.deepEqual(
+    result.content.map((block) => block.type),
+    ["text"],
+  );
+  const answer = textOf(result);
+  assert.equal(answer.state, "connecting");
+  assertNoCode(answer, "connecting");
+  await client.close();
+});
+
+test("the hint about the code's text is for drawing it, and asks for nothing typed", () => {
+  // It names the two fields it is about, and nothing the answer does not carry.
+  assert.deepEqual(TO_SHOW.match(/`[a-z_]+`/g), [
+    "`qr_code`",
+    "`qr_code`",
+    "`qr_expires_at`",
+  ]);
+  assert.match(TO_SHOW, /^If the image is not shown to the user, draw/);
+  assert.match(TO_SHOW, /Never write `qr_code` out as text/);
+  // Said to the agent: it names no tool, so it starts no call by itself.
+  assert.doesNotMatch(TO_SHOW, /whatsapp-/);
+  assert.doesNotMatch(TO_SHOW, /password|phone number|type|paste/i);
+});
+
+test("the tool's own words say the code comes as a picture and as text to draw, never to print", () => {
+  const tool = WHATSAPP_AGENT.tools.find(
+    (each) => each.name === "whatsapp-connect-line",
+  );
+  assert.match(tool.description, /as an image and as `qr_code`/);
+  assert.match(tool.description, /Never write `qr_code` out as text/);
 });

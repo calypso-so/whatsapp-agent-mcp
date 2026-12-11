@@ -37,7 +37,7 @@ It listens on `http://localhost:8080/whatsapp/mcp` over Streamable HTTP. Sign-in
 
 ## Tools
 
-`whatsapp-overview`, `whatsapp-connection-status`, `whatsapp-connect-line`, `whatsapp-list-boards`, `whatsapp-list-chats`, `whatsapp-find-chat`, `whatsapp-open-chat`, `whatsapp-read-messages`, `whatsapp-list-follow-ups`, `whatsapp-agent-activity` and `whatsapp-list-conversations`. Two scopes: `whatsapp:read` for the ten tools that read (all marked read-only), `whatsapp:connect` for the one that pairs the person's own phone. That one calls the console's pairing proxy with the person's own access token, so the console's checks (membership, plan, room for a free line) apply unchanged; the QR code is returned as an image and never logged.
+`whatsapp-overview`, `whatsapp-connection-status`, `whatsapp-connect-line`, `whatsapp-list-boards`, `whatsapp-list-chats`, `whatsapp-find-chat`, `whatsapp-open-chat`, `whatsapp-read-messages`, `whatsapp-list-follow-ups`, `whatsapp-agent-activity` and `whatsapp-list-conversations`. Two scopes: `whatsapp:read` for the ten tools that read (all marked read-only), `whatsapp:connect` for the one that pairs the person's own phone. That one calls the console's pairing proxy with the person's own access token, so the console's checks (membership, plan, room for a free line) apply unchanged; the QR code is returned as an image and as `qr_code`, the text the image encodes, for an assistant that draws the code when it cannot show the image. Neither is ever logged.
 
 ## Commands
 

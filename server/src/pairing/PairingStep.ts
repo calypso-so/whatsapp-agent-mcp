@@ -177,6 +177,15 @@ export function nextStep(moment: PairingMoment, links: PairingLinks): string {
 export const TO_RETRY =
   "To try again, call whatsapp-connect-line again when the user asks. whatsapp-connection-status does not show whether a free line is available.";
 
+/**
+ * Said to the calling agent, never to the person, with every code: what the
+ * code's own text (`qr_code`) is for. A host that does not show a tool's
+ * picture leaves the agent to draw the code; the text is for that and for
+ * nothing else.
+ */
+export const TO_SHOW =
+  "If the image is not shown to the user, draw `qr_code` as a QR code and show that. Never write `qr_code` out as text or send it anywhere else. It stops working at `qr_expires_at`.";
+
 /** The agent's way to try again, for the one refusal that passes by itself. */
 export function retryHint(moment: PairingMoment): string | undefined {
   return moment.kind === "refused" && moment.reason === "full"
