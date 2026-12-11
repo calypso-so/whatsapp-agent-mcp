@@ -43,6 +43,15 @@ export function utcMoment(value: unknown): string | undefined {
   return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()} at ${two(at.getUTCHours())}:${two(at.getUTCMinutes())} UTC`;
 }
 
+/**
+ * Said to the calling agent, never to the person: which tool connects the
+ * line. `next_step` is read out as written, so this travels in a field of
+ * its own. Waiting does not connect a line, and checking again starts
+ * nothing; only the connect tool does, with the person there to scan.
+ */
+export const TO_CONNECT =
+  "To connect or reconnect this line, call whatsapp-connect-line when the user is present and wants to connect: it returns the code to scan. Calling whatsapp-connection-status again does not start or retry a connection.";
+
 export function connectionNextStep(
   connection: ConnectionMoment,
   links: ConnectionLinks,
@@ -63,7 +72,7 @@ export function connectionNextStep(
         ? `The line dropped on ${droppedAt}.`
         : `The line dropped${reported}.`;
       return pairing
-        ? `${dropped} Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has this WhatsApp.`
+        ? `${dropped} It stays disconnected until a code is scanned. Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has this WhatsApp.`
         : `${dropped} Reconnect it at ${channels}.`;
     }
     case "connecting":
@@ -74,7 +83,7 @@ export function connectionNextStep(
       return `The WhatsApp Business sign-up was started and not finished. Finish it at ${channels}.`;
     case "not_connected":
       return pairing
-        ? "No WhatsApp line is connected to this workspace yet. Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has the WhatsApp to connect."
+        ? "No WhatsApp line is connected to this workspace yet, and none will be until a code is scanned. Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has the WhatsApp to connect."
         : `No WhatsApp line is connected to this workspace yet. Connect one at ${channels}.`;
     default:
       // Connected, or a state this server does not know: nothing to add.

@@ -169,10 +169,25 @@ export function nextStep(moment: PairingMoment, links: PairingLinks): string {
   }
 }
 
+/**
+ * Said to the calling agent, never to the person, when free lines were full:
+ * only another connect call finds out whether one has freed up. The status
+ * tool reads the line, not the room left for free lines.
+ */
+export const TO_RETRY =
+  "To try again, call whatsapp-connect-line again when the user asks. whatsapp-connection-status does not show whether a free line is available.";
+
+/** The agent's way to try again, for the one refusal that passes by itself. */
+export function retryHint(moment: PairingMoment): string | undefined {
+  return moment.kind === "refused" && moment.reason === "full"
+    ? TO_RETRY
+    : undefined;
+}
+
 function refusal(reason: PairingRefusal, links: PairingLinks): string {
   switch (reason) {
     case "full":
-      return `Free WhatsApp lines are full right now. Connect later, or right away on a paid plan at ${links.billing}.`;
+      return `Free WhatsApp lines are full right now. To try again, ask me to connect WhatsApp again later: checking the connection does not show when a line frees up. Or connect right away on a paid plan at ${links.billing}.`;
     case "unentitled":
       return `This workspace has no active plan yet. Choose one at ${links.billing}; the code shows here once it has.`;
     case "forbidden":

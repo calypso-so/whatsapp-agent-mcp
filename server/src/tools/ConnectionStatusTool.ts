@@ -1,4 +1,4 @@
-import { connectionNextStep } from "../connectionStep.js";
+import { connectionNextStep, TO_CONNECT } from "../connectionStep.js";
 import { stateName } from "../notices/PairingOutcome.js";
 import { channelsUrl, pairingUrl } from "../WhatsAppConsole.js";
 import { type WhatsAppContext, WhatsAppTool } from "./WhatsAppTool.js";
@@ -62,6 +62,10 @@ export class ConnectionStatusTool extends WhatsAppTool {
         ...facts,
         ...(pairing ? { pairing_link: pairing } : {}),
         ...(nextStep ? { next_step: nextStep } : {}),
+        // For the agent, and only where the connect tool would show a code.
+        ...(pairing && !facts.connected && context.canConnect
+          ? { to_connect: TO_CONNECT }
+          : {}),
       },
     };
   }

@@ -355,7 +355,7 @@ test("the connection is told as the API's facts, a link when a scan is the fix, 
       {
         pairing_link: PAIRING_LINK,
         next_step:
-          "The line dropped on 3 December 2026 at 09:12 UTC. Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has this WhatsApp.",
+          "The line dropped on 3 December 2026 at 09:12 UTC. It stays disconnected until a code is scanned. Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has this WhatsApp.",
       },
     ],
     [
@@ -386,7 +386,7 @@ test("the connection is told as the API's facts, a link when a scan is the fix, 
       {
         pairing_link: PAIRING_LINK,
         next_step:
-          "No WhatsApp line is connected to this workspace yet. Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has the WhatsApp to connect.",
+          "No WhatsApp line is connected to this workspace yet, and none will be until a code is scanned. Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has the WhatsApp to connect.",
       },
     ],
   ];

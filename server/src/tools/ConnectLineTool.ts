@@ -11,6 +11,7 @@ import {
   nextStep,
   type PairingLinks,
   type PairingMoment,
+  retryHint,
   secondsToSay,
 } from "../pairing/PairingStep.js";
 import { qrImage } from "../pairing/QrImage.js";
@@ -182,6 +183,7 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
           : moment.kind === "too_many"
             ? "pairing"
             : "not_paired";
+    const retry = retryHint(moment);
     return {
       json: {
         state,
@@ -189,6 +191,7 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
         ...(moment.kind === "refused" ? { reason: moment.reason } : {}),
         ...(state !== "connected" ? { pairing_link: links.pairing } : {}),
         next_step: nextStep(moment, links),
+        ...(retry ? { to_retry: retry } : {}),
       },
     };
   }

@@ -18,6 +18,11 @@ export type WhatsAppContext = {
   /** Absent for a project-key caller: there is no person to pair for. */
   readonly pairing?: WhatsAppPairing;
   /**
+   * True when this caller is offered `whatsapp-connect-line` and can pair
+   * through it: a Calypso sign-in whose grant carries the connect scope.
+   */
+  readonly canConnect?: boolean;
+  /**
    * The name the caller's OAuth client registered with ("ChatGPT"), for the
    * pairing link. Absent for a project key and on a token that carries none.
    */

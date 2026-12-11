@@ -10,6 +10,7 @@ import {
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WhatsAppPairing } from "./api/WhatsAppPairing.js";
 import { WhatsAppReads } from "./api/WhatsAppReads.js";
+import { CONNECT } from "./groups.js";
 import { ToolOutcomes } from "./notices/PairingOutcome.js";
 import type { WhatsAppAgentTool } from "./preset.js";
 import { registerPrompts } from "./prompts.js";
@@ -72,6 +73,7 @@ export function createWhatsAppMcpServer(
     ...(options.pairing
       ? { pairing: new WhatsAppPairing(options.pairing) }
       : {}),
+    ...(options.pairing && grant.allows(CONNECT) ? { canConnect: true } : {}),
     ...(options.grant?.clientName
       ? { clientName: options.grant.clientName }
       : {}),
