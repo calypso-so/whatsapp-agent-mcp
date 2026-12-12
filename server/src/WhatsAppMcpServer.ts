@@ -11,7 +11,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WhatsAppPairing } from "./api/WhatsAppPairing.js";
 import { WhatsAppReads } from "./api/WhatsAppReads.js";
 import { CONNECT } from "./groups.js";
-import { ToolOutcomes } from "./notices/PairingOutcome.js";
+import { outcomeOf, ToolOutcomes } from "./notices/PairingOutcome.js";
+import type { ToolCallLine } from "./notices/ToolCallLine.js";
 import type { WhatsAppAgentTool } from "./preset.js";
 import { registerPrompts } from "./prompts.js";
 import type { WhatsAppContext } from "./tools/WhatsAppTool.js";
@@ -31,6 +32,8 @@ export type WhatsAppMcpServerOptions = {
   readonly grant?: GrantFacts;
   /** Told after each tool call. Absent (tests), nobody is told. */
   readonly notices?: UsageNotices;
+  /** Writes one log line per tool call. Absent (tests), nothing is written. */
+  readonly toolLine?: ToolCallLine;
   /**
    * The door to the pairing, for a caller signed in with a Calypso account:
    * the console's origin, the grant's workspace and the person's own token.
@@ -78,23 +81,36 @@ export function createWhatsAppMcpServer(
       ? { clientName: options.grant.clientName }
       : {}),
   };
-  const { notices } = options;
+  const { notices, toolLine } = options;
   for (const tool of preset.toolsFor(grant)) {
     // Every call is reported once it has its result, with who made it.
     ToolRegistrar.register(
       server,
       tool,
       context,
-      notices &&
-        ((report) =>
-          notices.toolCalled({
+      (notices || toolLine) &&
+        ((report) => {
+          // What a connection tool found travels beside the caller's inputs.
+          const args = outcomes.attach(report.args);
+          // The log line first: it is written with or without a Slack channel.
+          toolLine?.record(
+            {
+              tool: report.tool,
+              team: options.grant?.team,
+              client: options.grant?.clientName,
+              durationMs: report.durationMs,
+              outcome: report.outcome,
+            },
+            outcomeOf(args),
+          );
+          notices?.toolCalled({
             ...report,
-            // What a connection tool found travels beside the caller's inputs.
-            args: outcomes.attach(report.args),
+            args,
             principal: options.principal,
             scopes: options.scopes ?? [],
             grant: options.grant,
-          })),
+          });
+        }),
     );
   }
   registerPrompts(server);

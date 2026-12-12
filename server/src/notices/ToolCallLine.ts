@@ -1,0 +1,107 @@
+import type { ToolOutcome } from "./PairingOutcome.js";
+import { maskPhones } from "./WhatsAppUsageSummary.js";
+
+/** What the line needs to know about one finished tool call. */
+export type ToolCallFacts = {
+  readonly tool: string;
+  /** The grant's team id. Absent for a project key. */
+  readonly team?: string;
+  /** The name the caller's OAuth client registered with. Absent for a project key. */
+  readonly client?: string;
+  readonly durationMs: number;
+  /** How the call itself went, as the registrar read it from the result. */
+  readonly outcome: "ok" | "error";
+};
+
+/** The line as it is written: these fields and no others. */
+type Line = {
+  evt: "tool";
+  tool: string;
+  team: string | null;
+  client: string | null;
+  ms: number;
+  outcome: string;
+  attempt?: number;
+  seconds?: number;
+  reason?: string;
+  http?: number;
+};
+
+/**
+ * One machine-readable line on stdout for every tool call, so the server's
+ * own logs say which tool ran and how a pairing call ended.
+ *
+ * `outcome` is one short word. A connection tool says what it found
+ * (`code_shown`, `connected`, `connecting`, `already_connected`, `refused`,
+ * `too_many`, `use_channels`, `no_token`, `not_connected`); every other tool
+ * says `ok` or `error`. A call that failed says `error`, whatever it had
+ * found before it failed.
+ *
+ * The same rule as the operator post (`PairingOutcome.ts`): only states,
+ * counts and reasons. Never the code, the pairing link, a token, an email, a
+ * person's name or a phone number. Each field is named here one by one, so a
+ * field an outcome gains later is not written unread.
+ */
+export class ToolCallLine {
+  constructor(
+    private readonly write: (line: string) => void = (line) =>
+      console.log(line),
+  ) {}
+
+  /** Writes the line. It never throws: a log line must not fail the tool call. */
+  record(call: ToolCallFacts, found: ToolOutcome | null): void {
+    try {
+      const line: Line = {
+        evt: "tool",
+        tool: call.tool,
+        team: call.team || null,
+        client: clientName(call.client),
+        ms: Math.round(call.durationMs),
+        ...(call.outcome === "error" || !found
+          ? { outcome: call.outcome }
+          : said(found)),
+      };
+      this.write(JSON.stringify(line));
+    } catch {
+      // Nothing to do: the tool has its result, and the line is only a note.
+    }
+  }
+}
+
+function said(found: ToolOutcome): Pick<Line, "outcome"> & Partial<Line> {
+  switch (found.kind) {
+    case "code":
+      return {
+        outcome: "code_shown",
+        attempt: found.attempt,
+        seconds: found.seconds,
+      };
+    case "too_many":
+      return { outcome: "too_many", attempt: found.attempt };
+    case "refused":
+      return {
+        outcome: "refused",
+        reason: found.reason,
+        // No status when the console did not answer at all.
+        ...(found.httpStatus === null ? {} : { http: found.httpStatus }),
+      };
+    case "connection":
+      return { outcome: found.connected ? "connected" : "not_connected" };
+    default:
+      return { outcome: found.kind };
+  }
+}
+
+/**
+ * The client's name is the one field a caller wrote, when the client
+ * registered. It is kept short, and anything shaped like an email or a phone
+ * number is masked.
+ */
+function clientName(value: string | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const name = maskPhones(value.replace(/\S+@\S+/g, "•••"))
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
+  return name || null;
+}

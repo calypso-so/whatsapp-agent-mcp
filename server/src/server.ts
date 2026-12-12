@@ -12,6 +12,7 @@ import {
 } from "@calypsohq/elephant-mcp-server/kit";
 import { createRemoteJWKSet } from "jose";
 import type { GlamaClaim } from "./GlamaClaim.js";
+import { ToolCallLine } from "./notices/ToolCallLine.js";
 import { summarizeWhatsAppArgs } from "./notices/WhatsAppUsageSummary.js";
 import { WHATSAPP_AGENT } from "./preset.js";
 import { WhatsAppEndpoint } from "./WhatsAppEndpoint.js";
@@ -77,6 +78,8 @@ export function composeWhatsAppServer(
         pairingOrigin: config.issuer,
         packageInfo,
         notices,
+        // One line per tool call on stdout, with or without the Slack channel.
+        toolLine: new ToolCallLine(),
       }),
     ],
     metadata,

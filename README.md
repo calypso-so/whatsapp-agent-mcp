@@ -178,6 +178,7 @@ npm run lint && npm run typecheck && npm test && npm run smoke
 | [`server/src/api/WhatsAppReads.ts`](server/src/api/WhatsAppReads.ts) | Which Calypso API route answers each question |
 | [`server/src/preset.ts`](server/src/preset.ts) | The endpoint, its scope, its tools and what every caller is told |
 | [`server/src/server.ts`](server/src/server.ts) | Wiring: who may call, the endpoint, the HTTP router |
+| [`server/src/notices/ToolCallLine.ts`](server/src/notices/ToolCallLine.ts) | The one JSON line each tool call leaves on stdout: which tool ran, for which workspace and client, how long it took and how it ended. Never the QR code, the pairing link or a token. Its fields are listed in the [server readme](server/README.md#logs) |
 
 ## ChatGPT plugin
 
