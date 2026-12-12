@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Connect WhatsApp</title>
+<style>
+  :root {
+    --bg: #ffffff; --surface: #f6f7f8; --border: #e3e6e8; --fg: #111b21; --muted: #667781;
+    --green: #1daa61; --green-ink: #0b6b3a; --green-bg: #e7f8ee; --warn: #b45309;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #111b21; --surface: #1b262d; --border: #2a3942; --fg: #e9edef; --muted: #8696a0;
+    --green: #21c063; --green-ink: #8be0ae; --green-bg: #12321f; --warn: #f59e0b;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; }
+  .card { padding: 16px; display: grid; gap: 14px; }
+  .top { display: flex; align-items: center; gap: 10px; }
+  .top img { width: 28px; height: 28px; border-radius: 7px; }
+  .top b { font-size: 15px; }
+  .chip { margin-left: auto; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
+  .body { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+  @media (max-width: 460px) { .body { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+  .qr { width: 196px; height: 196px; background: #fff; border-radius: 14px; padding: 8px; border: 1px solid var(--border); position: relative; }
+  .qr svg { width: 100%; height: 100%; display: block; transition: opacity .25s ease; }
+  .qr.swapping svg { opacity: .15; }
+  .bar { height: 4px; border-radius: 999px; background: var(--border); overflow: hidden; margin-top: 10px; }
+  .bar i { display: block; height: 100%; width: 100%; background: var(--green); transform-origin: left; transition: transform 1s linear; }
+  h1 { font-size: 17px; margin: 0 0 6px; }
+  p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+  ol { margin: 8px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  @media (max-width: 460px) { .row { justify-content: center; } }
+  button, .link { font: inherit; font-size: 14px; border-radius: 999px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--fg); }
+  button.primary { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+  button.ghost { background: transparent; color: var(--muted); }
+  .done { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; background: var(--green-bg); color: var(--green-ink); }
+  .done svg { flex: none; }
+  .hidden { display: none !important; }
+  details { font-size: 12px; color: var(--muted); border-top: 1px dashed var(--border); padding-top: 10px; }
+  details code { font-size: 11px; }
+  .small { font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="top">
+    <img src="{{LOGO}}" alt="" id="logo" />
+    <b>WhatsApp Agent</b>
+    <span class="chip">Demo</span>
+  </div>
+
+  <div id="loading"><p>Getting your code…</p></div>
+
+  <div id="pairing" class="body hidden">
+    <div>
+      <div class="qr" id="qr" role="img" aria-label="QR code to link your WhatsApp"></div>
+      <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+    </div>
+    <div>
+      <h1>Scan with the phone that has your WhatsApp</h1>
+      <ol>
+        <li>Open WhatsApp</li>
+        <li>Go to Linked devices</li>
+        <li>Tap Link a device and scan</li>
+      </ol>
+      <p class="small" id="countdown" style="margin-top:8px">The code renews by itself. Take your time.</p>
+      <div class="row">
+        <button class="link" id="bigger" type="button">Open on a bigger screen</button>
+        <button class="ghost" id="simulate" type="button">Simulate the scan (demo)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="connected" class="hidden">
+    <div class="done">
+      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor" opacity=".15"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><b>Your WhatsApp is connected.</b><p style="color:inherit;opacity:.85">New chats will show up on your boards from here on.</p></div>
+    </div>
+    <div class="row"><button class="primary" id="whos" type="button">Show who's waiting</button></div>
+  </div>
+
+  <div id="stopped" class="hidden">
+    <h1 id="stoppedTitle">The codes ran out before a scan.</h1>
+    <p id="stoppedText">Start again when your phone is ready.</p>
+    <div class="row"><button class="primary" id="restart" type="button">Start again</button></div>
+  </div>
+
+  <details id="spike">
+    <summary>Spike details</summary>
+    <div id="spikeLines"></div>
+  </details>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var REFRESH_MS = 3000;
+  var WATCH_LIMIT_MS = 5 * 60 * 1000;
+
+  // ---- What the spike measures, shown under "Spike details" ----
+  var facts = { bridge: "none", metaArrived: "not yet", hostTheme: "-", hostLocale: "-", refreshes: 0, lastSeq: "-", lastError: "-", toolCallOk: "not yet" };
+  function showFacts() {
+    var lines = Object.keys(facts).map(function (k) { return "<div><code>" + k + "</code>: " + String(facts[k]).replace(/</g, "&lt;") + "</div>"; });
+    document.getElementById("spikeLines").innerHTML = lines.join("");
+    reportSize();
+  }
+
+  // ---- The MCP Apps bridge (JSON-RPC over postMessage), ChatGPT's window.openai as a fallback ----
+  var host = window.parent && window.parent !== window ? window.parent : null;
+  var nextId = 1, pending = {}, bridgeReady = false;
+  function post(message) { if (host) host.postMessage(message, "*"); }
+  function request(method, params, timeoutMs) {
+    var id = "wa-" + (nextId++);
+    return new Promise(function (resolve, reject) {
+      pending[id] = { resolve: resolve, reject: reject };
+      post({ jsonrpc: "2.0", id: id, method: method, params: params || {} });
+      if (timeoutMs) setTimeout(function () { if (pending[id]) { delete pending[id]; reject(new Error(method + " timed out")); } }, timeoutMs);
+    });
+  }
+  window.addEventListener("message", function (event) {
+    if (!host || event.source !== host) return;
+    var msg = event.data;
+    if (!msg || msg.jsonrpc !== "2.0") return;
+    if (msg.method === "ui/notifications/tool-result") { receive(msg.params, "bridge tool-result"); return; }
+    if (msg.method === "ui/notifications/host-context-changed") { applyHostContext(msg.params); return; }
+    if (msg.method || msg.id == null || !pending[msg.id]) return;
+    var call = pending[msg.id]; delete pending[msg.id];
+    if (msg.error) call.reject(new Error(msg.error.message || "Host request failed"));
+    else call.resolve(msg.result || {});
+  });
+
+  var lastHeight = 0;
+  function reportSize() {
+    var h = Math.ceil(document.documentElement.scrollHeight);
+    if (!h || h === lastHeight) return;
+    lastHeight = h;
+    if (bridgeReady) post({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { height: h } });
+    else if (window.openai && window.openai.notifyIntrinsicHeight) { try { window.openai.notifyIntrinsicHeight(h); } catch (e) {} }
+  }
+
+  function applyHostContext(ctx) {
+    if (!ctx) return;
+    var theme = ctx.theme || (ctx.hostContext && ctx.hostContext.theme);
+    var locale = ctx.locale || (ctx.hostContext && ctx.hostContext.locale);
+    if (theme) { document.documentElement.setAttribute("data-theme", theme === "dark" ? "dark" : "light"); facts.hostTheme = theme; }
+    if (locale) facts.hostLocale = locale;
+    showFacts();
+  }
+
+  function callTool(name, args) {
+    if (bridgeReady) return request("tools/call", { name: name, arguments: args || {} }, 20000);
+    if (window.openai && window.openai.callTool) return window.openai.callTool(name, args || {});
+    return Promise.reject(new Error("No way to call tools from this host"));
+  }
+  function openLink(url) {
+    if (bridgeReady) return request("ui/open-link", { url: url }, 10000);
+    if (window.openai && window.openai.openExternal) return window.openai.openExternal({ href: url });
+    window.open(url, "_blank", "noopener");
+  }
+  function sendMessage(text) {
+    if (bridgeReady) return request("ui/message", { role: "user", content: [{ type: "text", text: text }] }, 10000);
+    if (window.openai && window.openai.sendFollowUpMessage) return window.openai.sendFollowUpMessage({ prompt: text });
+  }
+
+  // ---- State ----
+  var pairingId = null, link = null, state = "loading", seq = null, deadline = 0, watchStart = Date.now(), timer = null;
+
+  function show(which) {
+    ["loading", "pairing", "connected", "stopped"].forEach(function (id) {
+      document.getElementById(id).classList.toggle("hidden", id !== which);
+    });
+    state = which;
+    reportSize();
+  }
+
+  /** A tool result from any source: the initial call, or the card's own refresh. */
+  function receive(result, source) {
+    if (!result) return;
+    var visible = result.structuredContent || result;
+    var meta = result._meta || result.meta || (window.openai && window.openai.toolResponseMetadata) || null;
+    var pairing = meta && meta.pairing;
+    facts.metaArrived = pairing ? ("yes, via " + source) : ("no (" + source + ")");
+    if (visible && visible.pairing_link) link = visible.pairing_link;
+    if (pairing && pairing.id) pairingId = pairing.id;
+    var st = (pairing && pairing.state) || (visible && visible.state);
+    if (st === "connected") { show("connected"); stopTimer(); }
+    else if (st === "expired") { show("stopped"); stopTimer(); }
+    else if (st === "pairing" && pairing && pairing.svg) {
+      if (pairing.seq !== seq) swapCode(pairing.svg);
+      seq = pairing.seq; facts.lastSeq = seq;
+      deadline = Date.now() + (pairing.expiresInMs || 0);
+      show("pairing");
+      startTimer();
+    }
+    showFacts();
+  }
+
+  function swapCode(svg) {
+    var box = document.getElementById("qr");
+    if (!box.innerHTML) { box.innerHTML = svg; return; }
+    box.classList.add("swapping");
+    setTimeout(function () { box.innerHTML = svg; box.classList.remove("swapping"); }, 220);
+  }
+
+  function tickCountdown() {
+    var left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+    var bar = document.getElementById("bar");
+    var whole = seq === 1 ? 60 : 20;
+    bar.style.transform = "scaleX(" + Math.min(1, left / whole) + ")";
+    document.getElementById("countdown").textContent = left > 0
+      ? "This code works for " + left + " more seconds. The next one appears by itself."
+      : "Getting the next code…";
+  }
+
+  function refresh(extra) {
+    if (!pairingId) return Promise.resolve();
+    facts.refreshes += 1;
+    var args = { pairing_id: pairingId };
+    if (extra) for (var k in extra) args[k] = extra[k];
+    return callTool("whatsapp-pairing-refresh", args).then(function (r) {
+      facts.toolCallOk = "yes";
+      receive(r, "card tools/call");
+    }, function (err) {
+      facts.lastError = err && err.message ? err.message : String(err);
+      showFacts();
+    });
+  }
+
+  function startTimer() {
+    if (timer) return;
+    var last = 0;
+    timer = setInterval(function () {
+      tickCountdown();
+      if (document.hidden) return;
+      if (Date.now() - watchStart > WATCH_LIMIT_MS) {
+        stopTimer();
+        document.getElementById("stoppedTitle").textContent = "Paused to save your battery.";
+        document.getElementById("stoppedText").textContent = "Start again when your phone is ready.";
+        show("stopped");
+        return;
+      }
+      if (Date.now() - last >= REFRESH_MS) { last = Date.now(); refresh(); }
+    }, 1000);
+  }
+  function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+
+  document.getElementById("bigger").addEventListener("click", function () { if (link) openLink(link); });
+  document.getElementById("simulate").addEventListener("click", function () { refresh({ simulate_scan: true }); });
+  document.getElementById("restart").addEventListener("click", function () {
+    watchStart = Date.now(); seq = null; document.getElementById("qr").innerHTML = "";
+    show("loading"); refresh({ restart: true });
+  });
+  document.getElementById("whos").addEventListener("click", function () {
+    sendMessage("My WhatsApp is connected. Show me who is waiting for a reply.");
+  });
+
+  // ---- Start: the bridge first, ChatGPT's helpers if the bridge does not answer ----
+  function useOpenAiGlobals() {
+    if (!window.openai) return false;
+    facts.bridge = bridgeReady ? facts.bridge : "window.openai";
+    if (window.openai.theme) applyHostContext({ theme: window.openai.theme, locale: window.openai.locale });
+    if (window.openai.toolOutput) receive({ structuredContent: window.openai.toolOutput, _meta: window.openai.toolResponseMetadata }, "window.openai globals");
+    return true;
+  }
+  window.addEventListener("openai:set_globals", function () { if (!bridgeReady) useOpenAiGlobals(); }, { passive: true });
+
+  function connect() {
+    showFacts();
+    if (!host) { facts.bridge = "no host (opened directly)"; showFacts(); return; }
+    request("ui/initialize", {
+      appInfo: { name: "WhatsApp Agent pairing card (spike)", version: "0.0.1" },
+      appCapabilities: { availableDisplayModes: ["inline"] },
+      protocolVersion: "2026-01-26"
+    }, 2500).then(function (result) {
+      bridgeReady = true;
+      facts.bridge = "MCP Apps bridge";
+      applyHostContext(result && (result.hostContext || result));
+      post({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} });
+      if (window.ResizeObserver) new ResizeObserver(reportSize).observe(document.body);
+      reportSize();
+    }, function () {
+      if (!useOpenAiGlobals()) { facts.bridge = "none answered"; showFacts(); }
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", connect); else connect();
+})();
+</script>
+</body>
+</html>
