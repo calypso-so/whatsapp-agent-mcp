@@ -2,6 +2,7 @@ import { McpTool } from "@calypsohq/elephant-mcp-server/kit";
 import { PairingRefused } from "../api/WhatsAppPairing.js";
 import { CONNECT } from "../groups.js";
 import { stateName, type ToolOutcome } from "../notices/PairingOutcome.js";
+import { NextCode } from "../pairing/NextCode.js";
 import {
   attemptOf,
   codeExpiresAt,
@@ -78,10 +79,18 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
     // The line's state before this call acted; unknown until the runtime says.
     let lineBefore: string | undefined;
     try {
-      const now = Date.now();
-      const before = await context.pairing.status();
+      const pairing = context.pairing;
+      let before = await pairing.status();
       lineBefore = stateName(before.status, "not started");
-      const action = decide(before, now);
+      let action = decide(before, Date.now());
+      if (action.kind === "wait") {
+        // The code out has seconds left and the runtime is about to replace
+        // it: the next one is shown instead, at the start of its life.
+        before = await new NextCode(() => pairing.status()).after(before);
+        action = decide(before, Date.now());
+        // Still the same code: ask the runtime once, as for any other line.
+        if (action.kind === "wait") action = { kind: "pair" };
+      }
       if (action.kind === "connected") {
         note({ kind: "connected", lineBefore });
         return this.answer({ kind: "connected" }, links);
@@ -90,7 +99,7 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
       const status =
         action.kind === "reuse"
           ? before
-          : await context.pairing.pair(action.kind === "fresh");
+          : await pairing.pair(action.kind === "fresh");
       if (isConnected(status)) {
         note({ kind: "connected", lineBefore });
         return this.answer({ kind: "connected" }, links);

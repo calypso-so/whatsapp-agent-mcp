@@ -8,9 +8,10 @@ import type { LineStatus, PairingRefusal } from "../api/WhatsAppPairing.js";
  *
  * The rule the web console follows is kept here: a code that is still good
  * is shown as it is (a fresh socket under a phone mid-scan kills the scan);
- * a code about to lapse is asked for again on the same socket, which returns
- * the current one; only a line the runtime has given up on gets a new
- * socket. WhatsApp keeps a code for sixty seconds.
+ * a code about to lapse is waited out, because the runtime puts the next one
+ * in its place by itself; only a line the runtime has given up on gets a new
+ * socket. WhatsApp keeps the first code of a pairing for sixty seconds and
+ * each of the five after it for twenty.
  */
 
 export type PairingAction =
@@ -22,6 +23,8 @@ export type PairingAction =
       readonly qr: string;
       readonly expiresAtMs: number;
     }
+  /** A code is out and about to lapse: the next one is seconds away, so wait for it. */
+  | { readonly kind: "wait" }
   /** Ask the runtime for the current code (a running pairing), or start one. */
   | { readonly kind: "pair" }
   /** The runtime gave this pairing up: start over on a new socket. */
@@ -32,11 +35,18 @@ export type Attempt = number;
 
 /** The runtime stops offering codes by itself; so does this tool, one code later. */
 export const MAX_CODES = 6;
-/** A code with less than this left is not worth showing: the round trip would eat it. */
-export const MIN_SECONDS_WORTH_SHOWING = 20;
+/**
+ * A code with less than this left is not worth showing: the round trip would
+ * eat it. Under twenty, so that a later code, which lives twenty seconds in
+ * all, can be shown at the start of its life.
+ */
+export const MIN_SECONDS_WORTH_SHOWING = 12;
 /** What a round trip through the model costs the person, taken off what is said. */
 export const ROUND_TRIP_SECONDS = 5;
+/** The first code of a pairing. */
 export const QR_LIFETIME_MS = 60_000;
+/** Each code after the first. */
+export const LATER_CODE_LIFETIME_MS = 20_000;
 
 const PAIRING_STATUSES = new Set(["pairing", "connecting", "restarting"]);
 const GIVEN_UP_STATUSES = new Set([
@@ -61,14 +71,43 @@ function metadata(status: LineStatus): Record<string, unknown> {
     : {};
 }
 
-/** When the code the status carries lapses, as the runtime stamped it; a guess of sixty seconds from its issue when it did not. */
+/** When the code the status carries was issued; zero when the runtime did not say. */
+function codeIssuedAt(status: LineStatus): number {
+  return number(status.qr_updated_at_unix) || number(status.qrUpdatedAtUnix);
+}
+
+/**
+ * Which code of this pairing the status carries, as the runtime counted it:
+ * 1 for the first, up to 6. Zero from a runtime that does not count.
+ */
+export function codeSeq(status: LineStatus): number {
+  const seq =
+    number(metadata(status).pairingCodeSeq) || number(status.pairingCodeSeq);
+  return Number.isInteger(seq) && seq > 0 ? seq : 0;
+}
+
+/**
+ * When the code the status carries lapses.
+ *
+ * The runtime stamps each code with its own expiry
+ * (`pairingCodeExpiresAtUnix`): sixty seconds for the first, twenty for the
+ * rest. That stamp is believed first. A runtime that counted the code but
+ * could not say how long it lives gets twenty seconds for a later code.
+ * Only then the older stamp (`pairingQrExpiresAtUnix`), which gives every
+ * code sixty seconds, and last a guess of sixty from the code's issue.
+ */
 export function codeExpiresAt(status: LineStatus): number {
+  const issued = codeIssuedAt(status);
+  const own =
+    number(metadata(status).pairingCodeExpiresAtUnix) ||
+    number(status.pairingCodeExpiresAtUnix);
+  // A stamp older than the code is the last code's, left behind.
+  if (own && own > issued) return own;
+  if (issued && codeSeq(status) > 1) return issued + LATER_CODE_LIFETIME_MS;
   const stamped =
     number(metadata(status).pairingQrExpiresAtUnix) ||
     number(status.pairingQrExpiresAtUnix);
   if (stamped) return stamped;
-  const issued =
-    number(status.qr_updated_at_unix) || number(status.qrUpdatedAtUnix);
   return issued ? issued + QR_LIFETIME_MS : 0;
 }
 
@@ -91,18 +130,24 @@ export function decide(status: LineStatus, nowMs: number): PairingAction {
   const qr = text(status.qr);
   const expiresAtMs = codeExpiresAt(status);
   const pairing = PAIRING_STATUSES.has(text(status.status).toLowerCase());
-  if (
-    pairing &&
-    qr &&
-    expiresAtMs - nowMs >= MIN_SECONDS_WORTH_SHOWING * 1000
-  ) {
-    return { kind: "reuse", qr, expiresAtMs };
+  if (pairing && qr) {
+    if (expiresAtMs - nowMs >= MIN_SECONDS_WORTH_SHOWING * 1000) {
+      return { kind: "reuse", qr, expiresAtMs };
+    }
+    // Only a runtime that counts its codes is known to renew them by itself
+    // on WhatsApp's rhythm; with any other, asking again is all there is.
+    if (codeSeq(status)) return { kind: "wait" };
   }
   return { kind: "pair" };
 }
 
-/** How many codes this pairing has issued, from when it started to the newest code. */
+/**
+ * Which code of this pairing is out: the runtime's own count when it gives
+ * one, otherwise a minute a code from when the pairing started.
+ */
 export function attemptOf(status: LineStatus): Attempt {
+  const counted = codeSeq(status);
+  if (counted) return counted;
   const started =
     number(metadata(status).pairingStartedAtUnix) ||
     number(status.pairingStartedAtUnix);

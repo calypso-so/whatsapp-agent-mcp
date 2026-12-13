@@ -8,8 +8,10 @@ import {
   PairingRefused,
   WhatsAppPairing,
 } from "../dist/api/WhatsAppPairing.js";
+import { MAX_WAIT_MS, NextCode, POLL_MS } from "../dist/pairing/NextCode.js";
 import {
   attemptOf,
+  codeExpiresAt,
   decide,
   MAX_CODES,
   nextStep,
@@ -56,11 +58,11 @@ test("a connected line needs nothing; a good code is shown as it is; a lapsing o
     qr: QR,
     expiresAtMs: NOW + 50_000,
   });
-  // Less than twenty seconds left: the round trip would eat it.
+  // Less than twelve seconds left: the round trip would eat it.
   const lapsing = pairing({
     metadata: {
       pairingStartedAtUnix: NOW - 50_000,
-      pairingQrExpiresAtUnix: NOW + 12_000,
+      pairingQrExpiresAtUnix: NOW + 8_000,
     },
   });
   assert.deepEqual(decide(lapsing, NOW), { kind: "pair" });
@@ -110,6 +112,130 @@ test("the attempt is counted from the runtime's own clock, one code a minute", (
   );
   assert.equal(attemptOf({}), 1);
   assert.equal(MAX_CODES, 6);
+});
+
+// --- the runtime's own timing: sixty seconds for the first code, twenty after ---
+
+/** The status a runtime that times and counts its codes gives for code `seq`, `ageMs` after its issue. */
+const timed = (seq, ageMs = 2_000, overrides = {}) => {
+  const issued = NOW - ageMs;
+  return pairing({
+    qr_updated_at_unix: issued,
+    metadata: {
+      pairingStartedAtUnix:
+        issued - (seq === 1 ? 0 : 60_000 + (seq - 2) * 20_000),
+      // The older stamp gives every code sixty seconds, whichever it is.
+      pairingQrExpiresAtUnix: issued + 60_000,
+      pairingCodeExpiresAtUnix: issued + (seq === 1 ? 60_000 : 20_000),
+      pairingCodeSeq: seq,
+      ...overrides,
+    },
+  });
+};
+
+test("each of the six codes is given its own lifetime and its own number", () => {
+  for (const seq of [1, 2, 3, 4, 5, 6]) {
+    const status = timed(seq);
+    const lifetime = seq === 1 ? 60_000 : 20_000;
+    assert.equal(codeExpiresAt(status), NOW - 2_000 + lifetime, `code ${seq}`);
+    assert.equal(attemptOf(status), seq, `code ${seq}`);
+    // Two seconds old, less the round trip: 53 for the first, 13 for the rest.
+    assert.equal(
+      secondsToSay(codeExpiresAt(status), NOW),
+      seq === 1 ? 53 : 13,
+      `code ${seq}`,
+    );
+  }
+});
+
+test("a later code the runtime counted and could not time gets twenty seconds, not sixty", () => {
+  const untimed = timed(3, 2_000, { pairingCodeExpiresAtUnix: null });
+  assert.equal(codeExpiresAt(untimed), NOW - 2_000 + 20_000);
+  // A stamp from before this code was issued is the last code's.
+  const stale = timed(4, 2_000, { pairingCodeExpiresAtUnix: NOW - 5_000 });
+  assert.equal(codeExpiresAt(stale), NOW - 2_000 + 20_000);
+  // The first code with no stamp of its own keeps the older one.
+  const first = timed(1, 2_000, { pairingCodeExpiresAtUnix: null });
+  assert.equal(codeExpiresAt(first), NOW - 2_000 + 60_000);
+});
+
+test("a later code is shown early in its life and waited out late in it", () => {
+  const early = timed(3);
+  assert.deepEqual(decide(early, NOW), {
+    kind: "reuse",
+    qr: QR,
+    expiresAtMs: NOW + 18_000,
+  });
+  // Twelve seconds old: eight left of twenty.
+  assert.deepEqual(decide(timed(3, 12_000), NOW), { kind: "wait" });
+  // The older stamp alone would have called this code good for 48 seconds.
+  assert.equal(timed(3, 12_000).metadata.pairingQrExpiresAtUnix, NOW + 48_000);
+  // The last code is waited out too: what follows it is the runtime giving up.
+  assert.deepEqual(decide(timed(6, 15_000), NOW), { kind: "wait" });
+  // A runtime that does not count its codes is asked again, as before.
+  const uncounted = timed(3, 12_000, {
+    pairingCodeSeq: null,
+    pairingCodeExpiresAtUnix: NOW + 8_000,
+  });
+  assert.deepEqual(decide(uncounted, NOW), { kind: "pair" });
+});
+
+/** A clock that moves only when the waiter sleeps, and a line that answers from a list. */
+function waiting(answers) {
+  let at = NOW;
+  const slept = [];
+  let reads = 0;
+  const next = new NextCode(
+    async () => answers[Math.min(reads++, answers.length - 1)],
+    {
+      now: () => at,
+      sleep: async (ms) => {
+        slept.push(ms);
+        at += ms;
+      },
+    },
+  );
+  return { next, slept, reads: () => reads };
+}
+
+test("a lapsing code is waited out until the next one, a scan or the end of the pairing", async () => {
+  const lapsing = timed(2, 15_000);
+  const fresh = timed(3, 0);
+  fresh.qr = "2@next,code,text";
+
+  const renewed = waiting([lapsing, lapsing, fresh]);
+  assert.equal(await renewed.next.after(lapsing), fresh);
+  assert.deepEqual(renewed.slept, [POLL_MS, POLL_MS, POLL_MS]);
+
+  const connected = { status: "connected", connected: true };
+  assert.equal(await waiting([connected]).next.after(lapsing), connected);
+
+  const ended = { status: "pairing", last_error: "QR refs attempts ended" };
+  assert.equal(await waiting([ended]).next.after(lapsing), ended);
+
+  // A phone mid-scan: the code is gone and the line is connecting.
+  const scanning = { status: "connecting" };
+  assert.equal(await waiting([scanning]).next.after(lapsing), scanning);
+});
+
+test("the wait ends by itself: a few seconds past the code's expiry, sixteen at the very most", async () => {
+  // Five seconds left, four of grace: nine seconds of reads, then what was last read.
+  const lapsing = timed(2, 15_000);
+  const stuck = waiting([lapsing]);
+  assert.equal(await stuck.next.after(lapsing), lapsing);
+  assert.equal(stuck.slept.length, Math.ceil(9_000 / POLL_MS));
+
+  // A stamp far in the future is not waited for.
+  const far = timed(2, 0, { pairingCodeExpiresAtUnix: NOW + 600_000 });
+  const capped = waiting([far]);
+  await capped.next.after(far);
+  assert.equal(capped.slept.length, Math.ceil(MAX_WAIT_MS / POLL_MS));
+
+  // A code already dead is given the grace and no more.
+  const dead = timed(2, 45_000);
+  const late = waiting([dead]);
+  await late.next.after(dead);
+  assert.equal(late.slept.length, Math.ceil(4_000 / POLL_MS));
 });
 
 test("every moment has its words: seconds, one link, the steps on the phone", () => {
@@ -433,6 +559,70 @@ test("a code still good is shown as it is, with no second request to the runtime
   assert.deepEqual(proxy.calls, [
     "GET /api/channel-runtime/v1/channels/whatsapp_qr/sessions/team-1",
   ]);
+  await client.close();
+});
+
+/** A code as a runtime that times and counts its codes reports it, on the real clock. */
+const liveCode = (seq, ageMs, qr = QR) => {
+  const issued = Date.now() - ageMs;
+  return pairing({
+    qr,
+    qr_updated_at_unix: issued,
+    metadata: {
+      pairingStartedAtUnix: issued - 60_000,
+      pairingQrExpiresAtUnix: issued + 60_000,
+      pairingCodeExpiresAtUnix: issued + (seq === 1 ? 60_000 : 20_000),
+      pairingCodeSeq: seq,
+    },
+  });
+};
+
+test("a later code is said with the seconds it really has, and its own number", async () => {
+  proxy.status = liveCode(3, 2_000);
+  const client = await connect();
+  const answer = textOf(await call(client));
+  assert.equal(answer.state, "pairing");
+  assert.equal(answer.attempt, 3);
+  // Eighteen seconds left, less the round trip. The older stamp said 53.
+  assert.ok(
+    answer.qr_valid_for_seconds >= 11 && answer.qr_valid_for_seconds <= 13,
+    `said ${answer.qr_valid_for_seconds}`,
+  );
+  assert.match(answer.next_step, /fresh code, good for about 1[123] seconds/);
+  const expiresIn = new Date(answer.qr_expires_at).getTime() - Date.now();
+  assert.ok(
+    expiresIn > 15_000 && expiresIn <= 18_000,
+    `expires in ${expiresIn}`,
+  );
+  assert.deepEqual(proxy.calls, [
+    "GET /api/channel-runtime/v1/channels/whatsapp_qr/sessions/team-1",
+  ]);
+  await client.close();
+});
+
+test("a code about to lapse is waited out and the next one is shown, by reading only", async () => {
+  const NEXT = "2@nextCODE456,uvw012,another-pairing-text";
+  // Seventeen seconds into a twenty-second code.
+  proxy.status = liveCode(2, 17_000);
+  const renewal = setTimeout(() => {
+    proxy.status = liveCode(3, 0, NEXT);
+  }, 300);
+  const client = await connect();
+  const result = await call(client);
+  clearTimeout(renewal);
+  const answer = textOf(result);
+  assert.equal(answer.state, "pairing");
+  assert.equal(answer.qr_code, NEXT);
+  assert.equal(answer.attempt, 3);
+  assert.ok(
+    answer.qr_valid_for_seconds >= 11,
+    `said ${answer.qr_valid_for_seconds}`,
+  );
+  assert.ok(proxy.calls.length >= 2);
+  assert.ok(
+    proxy.calls.every((line) => line.startsWith("GET ")),
+    proxy.calls.join(", "),
+  );
   await client.close();
 });
 
