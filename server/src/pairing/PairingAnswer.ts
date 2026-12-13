@@ -1,5 +1,10 @@
 import type { ToolOutput } from "@calypsohq/elephant-mcp-server/kit";
-import type { PairingCode } from "./PairingSession.js";
+import {
+  PAIRING_CARD_KEY,
+  type PairingCardPayload,
+  type PairingCardState,
+} from "../card/PairingCardPayload.js";
+import type { PairingCode, PairingSighting } from "./PairingSession.js";
 import {
   nextStep,
   type PairingLinks,
@@ -7,23 +12,38 @@ import {
   retryHint,
   TO_SHOW,
 } from "./PairingStep.js";
-import { qrImage } from "./QrImage.js";
+import { qrImage, qrSvg } from "./QrImage.js";
 
 /** A moment that comes with a code: those are answered by `code`, not `words`. */
 type CodeMoment = Extract<
   PairingMoment,
   { kind: "first" | "renewed" | "restarted" }
 >;
+type WordsMoment = Exclude<PairingMoment, CodeMoment>;
+
+/** Said to the card in place of a code when the pairing service fails mid-watch. */
+export class PairingUnavailable extends Error {
+  constructor() {
+    super("The pairing service did not answer.");
+    this.name = "PairingUnavailable";
+  }
+}
 
 /**
- * The answer to the person for one moment of a pairing.
+ * The answer for one moment of a pairing.
  *
- * The one place the tool's result is shaped: which fields the model reads,
- * in which order, and when a picture comes with them. The words themselves
- * are `PairingStep`'s; where the pairing stands is `PairingSession`'s.
+ * The one place a pairing tool's result is shaped: which fields the model
+ * reads, in which order, when a picture comes with them, and, for a caller
+ * with the pairing card, what the card is handed beside them. The words
+ * themselves are `PairingStep`'s; where the pairing stands is
+ * `PairingSession`'s.
  */
 export class PairingAnswer {
-  constructor(private readonly links: PairingLinks) {}
+  constructor(
+    private readonly links: PairingLinks,
+    /** True for a caller whose tools bring the pairing card. */
+    private readonly withCard = false,
+  ) {}
 
   /**
    * A code to scan: the picture first, then the seconds, the link and the
@@ -47,14 +67,12 @@ export class PairingAnswer {
         ),
       },
       image: { data: await qrImage(code.text), mimeType: "image/png" as const },
+      ...(this.withCard ? this.forCard(await this.cardCode(code)) : {}),
     };
   }
 
   /** Every moment without a code: the state, the words and, short of connected, the link. */
-  words(
-    moment: Exclude<PairingMoment, CodeMoment>,
-    attempt?: number,
-  ): ToolOutput {
+  words(moment: WordsMoment, attempt?: number): ToolOutput {
     const state =
       moment.kind === "connected" || moment.kind === "already_connected"
         ? "connected"
@@ -73,6 +91,98 @@ export class PairingAnswer {
         next_step: nextStep(moment, this.links),
         ...(retry ? { to_retry: retry } : {}),
       },
+      ...(this.withCard ? this.forCard(this.cardWords(moment)) : {}),
     };
+  }
+
+  /**
+   * What the card's own read returns: the state in a word for the record,
+   * and the card's part. The model is never offered this tool, so there are
+   * no words for it to say.
+   *
+   * A pairing service that fails mid-watch is thrown, not answered: the
+   * card tries again later, and a passing fault must not read as "you
+   * cannot pair".
+   */
+  async sighting(
+    sighting: PairingSighting,
+  ): Promise<{ state: PairingCardState; output: ToolOutput }> {
+    const payload = await this.cardSighting(sighting);
+    return {
+      state: payload.state,
+      output: { json: { state: payload.state }, ...this.forCard(payload) },
+    };
+  }
+
+  private async cardSighting(
+    sighting: PairingSighting,
+  ): Promise<PairingCardPayload> {
+    switch (sighting.kind) {
+      case "code":
+        return this.cardCode(sighting.code);
+      case "connected":
+      case "connecting":
+      case "stopped":
+        return this.card(sighting.kind);
+      case "refused":
+        if (sighting.reason === "unavailable") throw new PairingUnavailable();
+        return this.cardWords({ kind: "refused", reason: sighting.reason });
+    }
+  }
+
+  private async cardCode(code: PairingCode): Promise<PairingCardPayload> {
+    return {
+      ...this.card("pairing"),
+      code: {
+        svg: await qrSvg(code.text),
+        seq: code.attempt,
+        expiresAtMs: code.expiresAtMs,
+      },
+    };
+  }
+
+  /** The card's view of a moment without a code. */
+  private cardWords(moment: WordsMoment): PairingCardPayload {
+    switch (moment.kind) {
+      case "connected":
+      case "already_connected":
+        return this.card("connected");
+      case "connecting":
+        return this.card("connecting");
+      case "too_many":
+        return this.card("stopped");
+      case "use_channels":
+        return this.cannot(moment, this.links.channels);
+      case "no_token":
+        return this.cannot(moment, this.links.pairing);
+      case "refused":
+        return this.cannot(
+          moment,
+          moment.reason === "full" || moment.reason === "unentitled"
+            ? this.links.billing
+            : this.links.pairing,
+        );
+    }
+  }
+
+  private cannot(moment: WordsMoment, fixLink: string): PairingCardPayload {
+    return {
+      ...this.card("cannot_pair"),
+      words: nextStep(moment, this.links),
+      fixLink,
+    };
+  }
+
+  private card(state: PairingCardState): PairingCardPayload {
+    return {
+      v: 1,
+      state,
+      serverNowMs: Date.now(),
+      link: this.links.pairing,
+    };
+  }
+
+  private forCard(payload: PairingCardPayload): Pick<ToolOutput, "forCard"> {
+    return { forCard: { [PAIRING_CARD_KEY]: payload } };
   }
 }

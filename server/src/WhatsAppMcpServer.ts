@@ -10,8 +10,9 @@ import {
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WhatsAppPairing } from "./api/WhatsAppPairing.js";
 import { WhatsAppReads } from "./api/WhatsAppReads.js";
+import type { PairingCardRollout } from "./card/PairingCardRollout.js";
 import { CONNECT } from "./groups.js";
-import { outcomeOf, ToolOutcomes } from "./notices/PairingOutcome.js";
+import { isNews, outcomeOf, ToolOutcomes } from "./notices/PairingOutcome.js";
 import type { ToolCallLine } from "./notices/ToolCallLine.js";
 import type { WhatsAppAgentTool } from "./preset.js";
 import { registerPrompts } from "./prompts.js";
@@ -44,6 +45,8 @@ export type WhatsAppMcpServerOptions = {
     readonly teamId: string;
     readonly accessToken: string;
   };
+  /** Who gets the pairing card. Absent, nobody does. */
+  readonly pairingCard?: PairingCardRollout;
 };
 
 /**
@@ -69,6 +72,9 @@ export function createWhatsAppMcpServer(
     },
   );
   const outcomes = new ToolOutcomes();
+  const team = options.pairing?.teamId ?? options.grant?.team;
+  const offered = preset.toolsFor(grant);
+  const tools = options.pairingCard?.toolsFor(team, offered) ?? offered;
   const context: WhatsAppContext = {
     outcomes,
     log: new ToolLogger(server, options.principal),
@@ -80,9 +86,10 @@ export function createWhatsAppMcpServer(
     ...(options.grant?.clientName
       ? { clientName: options.grant.clientName }
       : {}),
+    ...(team ? { team } : {}),
   };
   const { notices, toolLine } = options;
-  for (const tool of preset.toolsFor(grant)) {
+  for (const tool of tools) {
     // Every call is reported once it has its result, with who made it.
     ToolRegistrar.register(
       server,
@@ -92,6 +99,9 @@ export function createWhatsAppMcpServer(
         ((report) => {
           // What a connection tool found travels beside the caller's inputs.
           const args = outcomes.attach(report.args);
+          // The pairing card reads the line every few seconds. A read that
+          // found nothing new is neither logged nor posted; a failed one is.
+          if (report.outcome === "ok" && !isNews(outcomeOf(args))) return;
           // The log line first: it is written with or without a Slack channel.
           toolLine?.record(
             {

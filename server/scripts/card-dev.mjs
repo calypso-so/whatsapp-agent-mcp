@@ -1,0 +1,176 @@
+// A local stand-in for a host and for the pairing runtime, to see the
+// pairing card work without ChatGPT and without a phone.
+//
+//   npm run build && npm run card:dev     then open http://localhost:8767
+//
+// It serves a page that plays the host's part (card/dev/host.html) and the
+// real MCP server built from dist/, with the card on. Only the two things
+// outside this repository are made up: the Calypso API's view of the line,
+// and the runtime, which here issues made-up codes on WhatsApp's rhythm.
+// Nothing leaves this machine, and nothing here is part of the published
+// server.
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { PairingCardRollout } from "../dist/card/PairingCardRollout.js";
+import { WHATSAPP_AGENT } from "../dist/preset.js";
+import { createWhatsAppMcpServer } from "../dist/WhatsAppMcpServer.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT ?? 8767);
+const TEAM = "dev-team";
+
+/** The made-up runtime: one line, codes of 60 s then 20 s, six in all. */
+const runtime = {
+  /** How many times faster than WhatsApp the codes turn over. */
+  speed: 1,
+  startedAt: 0,
+  connected: false,
+  run: 0,
+  start() {
+    this.startedAt = Date.now();
+    this.connected = false;
+    this.run += 1;
+  },
+  reset() {
+    this.startedAt = 0;
+    this.connected = false;
+  },
+  status() {
+    if (this.connected) return { status: "connected", connected: true };
+    if (!this.startedAt) return { status: "idle", connected: false };
+    const first = 60_000 / this.speed;
+    const later = 20_000 / this.speed;
+    const elapsed = Date.now() - this.startedAt;
+    if (elapsed >= first + 5 * later) {
+      return {
+        status: "pairing",
+        connected: false,
+        last_error: "QR refs attempts ended",
+      };
+    }
+    const seq = elapsed < first ? 1 : 2 + Math.floor((elapsed - first) / later);
+    const issued = this.startedAt + (seq === 1 ? 0 : first + (seq - 2) * later);
+    return {
+      status: "pairing",
+      connected: false,
+      qr: `2@DEV-${this.run}-${seq},MADE-UP-NOT-A-REAL-CODE,${TEAM}`,
+      qr_updated_at_unix: issued,
+      metadata: {
+        pairingStartedAtUnix: this.startedAt,
+        pairingQrExpiresAtUnix: issued + 60_000,
+        pairingCodeExpiresAtUnix: issued + (seq === 1 ? first : later),
+        pairingCodeSeq: seq,
+      },
+    };
+  },
+};
+
+// The server's two outside calls, answered here.
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+  const { pathname, searchParams } = new URL(String(url));
+  if (pathname.endsWith("/whatsapp/connection")) {
+    return Response.json({
+      workspace_id: TEAM,
+      state: runtime.connected ? "connected" : "not_connected",
+      connected: runtime.connected,
+      can_pair_by_qr: true,
+    });
+  }
+  if (pathname.includes("/api/channel-runtime/")) {
+    if (init?.method === "POST") {
+      const given = runtime.status();
+      const fresh = searchParams.get("forceNew") === "true";
+      if (fresh || given.status === "idle" || given.last_error) runtime.start();
+    }
+    return Response.json(runtime.status());
+  }
+  return realFetch(url, init);
+};
+
+const rollout = PairingCardRollout.fromEnv({
+  WHATSAPP_PAIRING_CARD_TEAMS: TEAM,
+});
+
+async function mcp(req, res, body) {
+  const server = createWhatsAppMcpServer({
+    preset: WHATSAPP_AGENT,
+    api: {
+      apiKey: "sk-dev-0123456789abcdef",
+      apiBaseUrl: "https://api.dev.invalid/v1",
+    },
+    packageInfo: { name: "whatsapp-agent-dev", version: "dev" },
+    principal: "grant:dev",
+    scopes: ["whatsapp:read", "whatsapp:connect"],
+    grant: { id: "dev", team: TEAM, clientName: "Stand-in host" },
+    pairing: {
+      consoleOrigin: "https://console.dev.invalid",
+      teamId: TEAM,
+      accessToken: "dev-token",
+    },
+    pairingCard: rollout,
+    toolLine: {
+      record: (call, found) =>
+        console.log(
+          "tool",
+          call.tool,
+          found?.kind ?? "",
+          found?.state ?? found?.code ?? "",
+        ),
+    },
+  });
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+  });
+  res.on("close", () => {
+    void transport.close();
+    void server.close();
+  });
+  await server.connect(transport);
+  await transport.handleRequest(req, res, body);
+}
+
+async function readJson(req) {
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  return raw ? JSON.parse(raw) : {};
+}
+
+createServer(async (req, res) => {
+  try {
+    const { pathname, searchParams } = new URL(
+      req.url ?? "/",
+      "http://localhost",
+    );
+    if (req.method === "GET" && pathname === "/") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(readFileSync(path.join(here, "..", "card", "dev", "host.html")));
+      return;
+    }
+    if (req.method === "POST" && pathname === "/mcp") {
+      await mcp(req, res, await readJson(req));
+      return;
+    }
+    if (req.method === "POST" && pathname === "/dev/scan")
+      runtime.connected = true;
+    else if (req.method === "POST" && pathname === "/dev/reset")
+      runtime.reset();
+    else if (req.method === "POST" && pathname === "/dev/speed") {
+      runtime.speed = Math.max(1, Number(searchParams.get("x")) || 1);
+    } else {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ speed: runtime.speed, ...runtime.status() }));
+  } catch (error) {
+    console.error(error);
+    if (!res.headersSent) res.writeHead(500);
+    res.end();
+  }
+}).listen(PORT, () => {
+  console.log(`Pairing card stand-in host on http://localhost:${PORT}`);
+});

@@ -1,0 +1,331 @@
+import {
+  type PairingCardPayload,
+  readPairingCardPayload,
+} from "./PairingCardPayload.js";
+
+/**
+ * The pairing card's rules, with no page and no host in them.
+ *
+ * The page (`card/`) draws what this class says to show and tells it what
+ * the person pressed; the host link carries its reads. Both are handed in,
+ * so every rule here is tested without a browser.
+ */
+
+/** How often the line is read while a code is out. */
+export const READ_EVERY_MS = 3_000;
+/** How often while a phone is mid-scan: the ending is seconds away. */
+export const READ_WHILE_CONNECTING_MS = 2_000;
+/** How long a card keeps reading by itself after it opens, or after a press. */
+export const WATCH_FOR_MS = 5 * 60_000;
+/** Pairings a card may start by itself after one ran out in front of the person. */
+export const RESTARTS_BY_ITSELF = 1;
+/** Reads that may fail in a row before the card stops and says so. */
+export const FAILURES_BEFORE_STOPPING = 5;
+/** The wait after each failed read in a row. */
+export const RETRY_AFTER_MS = [3_000, 6_000, 12_000, 15_000] as const;
+/** WhatsApp keeps the first code of a pairing sixty seconds, the rest twenty. */
+const FIRST_CODE_MS = 60_000;
+const LATER_CODE_MS = 20_000;
+
+/** What the card says it was showing, when it reads the line. */
+export type Showing = "nothing" | "pairing" | "connecting";
+
+/** What the page draws. Times are on the server's clock (`PairingClock`). */
+export type CardView =
+  | { readonly kind: "loading" }
+  | {
+      readonly kind: "code";
+      readonly svg: string;
+      readonly seq: number;
+      readonly expiresAtMs: number;
+      /** The code's whole life, for the bar that runs down. */
+      readonly lifetimeMs: number;
+    }
+  | { readonly kind: "connecting" }
+  | { readonly kind: "connected" }
+  | {
+      readonly kind: "stopped";
+      /** The codes ran out; the card stopped reading by itself; reads kept failing. */
+      readonly why: "ran_out" | "paused" | "trouble";
+    }
+  | {
+      readonly kind: "cannot";
+      readonly words: string;
+      readonly fixLink: string;
+    };
+
+/** The card's two calls, through the host, to this server's own tools. */
+export interface CardHost {
+  /** Read the line. Starts nothing. */
+  watch(was: Showing): Promise<unknown>;
+  /** Start a pairing, or pick up the one running. */
+  connect(): Promise<unknown>;
+}
+
+/** Time and the page's visibility, handed in so tests can hold both. */
+export interface CardTimers {
+  now(): number;
+  /** Run once after `ms`; the function returned cancels it. */
+  after(ms: number, run: () => void): () => void;
+  /** False while the card is scrolled away or the tab is hidden. */
+  visible(): boolean;
+}
+
+/** The server's clock, as far as the card knows it. */
+export class PairingClock {
+  private ahead = 0;
+
+  constructor(private readonly local: () => number) {}
+
+  /** Set from an answer that was just asked for; never from one kept by the host. */
+  sync(serverNowMs: number): void {
+    this.ahead = serverNowMs - this.local();
+  }
+
+  serverNow(): number {
+    return this.local() + this.ahead;
+  }
+}
+
+export class PairingCardController {
+  readonly clock: PairingClock;
+  /** The pairing page, for a bigger screen; empty until an answer names it. */
+  link = "";
+
+  private view: CardView = { kind: "loading" };
+  /** A code that was really live has been on screen since the card opened or was pressed. */
+  private sawLiveCode = false;
+  private restarts = 0;
+  private failures = 0;
+  private busy = false;
+  private ended = false;
+  private watchingSince: number;
+  private cancel: (() => void) | undefined;
+
+  constructor(
+    private readonly host: CardHost,
+    private readonly timers: CardTimers,
+    private readonly show: (view: CardView) => void,
+  ) {
+    this.clock = new PairingClock(() => timers.now());
+    this.watchingSince = timers.now();
+  }
+
+  /**
+   * The result the host handed the card when it drew it. It may be seconds
+   * old or days old: a host shows a kept conversation with the result it
+   * kept. So it is drawn only as far as it can still be true, it never
+   * starts anything, and the line is read once straight away.
+   */
+  delivered(result: unknown): void {
+    const payload = readPairingCardPayload(result);
+    if (payload?.state === "cannot_pair") {
+      // Why pairing is not possible is known only to the call that tried.
+      this.apply(payload, false);
+      return;
+    }
+    if (payload) this.apply(payload, false);
+    this.read();
+  }
+
+  /** The person pressed "Start again". */
+  pressedStart(): void {
+    this.ended = false;
+    this.restarts = 0;
+    this.failures = 0;
+    this.sawLiveCode = false;
+    this.watchingSince = this.timers.now();
+    this.start();
+  }
+
+  /** The card came back into view. */
+  cameBack(): void {
+    if (!this.ended) this.read();
+  }
+
+  /** The host is taking the card away. */
+  stop(): void {
+    this.end();
+  }
+
+  private apply(payload: PairingCardPayload, fresh: boolean): void {
+    if (fresh) this.clock.sync(payload.serverNowMs);
+    this.link = payload.link;
+    switch (payload.state) {
+      case "connected":
+        // A kept "connected" is confirmed by the read that follows it.
+        if (fresh) this.end();
+        this.draw({ kind: "connected" });
+        return;
+      case "cannot_pair":
+        this.end();
+        this.draw({
+          kind: "cannot",
+          words: payload.words ?? "",
+          fixLink: payload.fixLink ?? payload.link,
+        });
+        return;
+      case "connecting":
+        this.draw({ kind: "connecting" });
+        if (fresh) this.readAfter(READ_WHILE_CONNECTING_MS);
+        return;
+      case "pairing":
+        this.code(payload, fresh);
+        return;
+      case "stopped":
+        if (fresh) this.ranOut();
+        return;
+    }
+  }
+
+  private code(payload: PairingCardPayload, fresh: boolean): void {
+    const code = payload.code;
+    if (!code) return;
+    const left = code.expiresAtMs - this.clock.serverNow();
+    if (left <= 0) {
+      // A code past its time is never drawn. The next one is a read away.
+      if (this.view.kind !== "code") this.draw({ kind: "loading" });
+      if (fresh) this.readAfter(1_000);
+      return;
+    }
+    if (fresh) this.sawLiveCode = true;
+    this.draw({
+      kind: "code",
+      svg: code.svg,
+      seq: code.seq,
+      expiresAtMs: code.expiresAtMs,
+      lifetimeMs: code.seq === 1 ? FIRST_CODE_MS : LATER_CODE_MS,
+    });
+    // The next code arrives as this one lapses: look then, not seconds later.
+    if (fresh) this.readAfter(Math.min(READ_EVERY_MS, left + 400));
+  }
+
+  /** A fresh read found no pairing running. */
+  private ranOut(): void {
+    const mayRestart =
+      this.sawLiveCode &&
+      this.restarts < RESTARTS_BY_ITSELF &&
+      this.stillWatching() &&
+      this.timers.visible();
+    if (!mayRestart) {
+      this.end();
+      this.draw({ kind: "stopped", why: "ran_out" });
+      return;
+    }
+    this.restarts += 1;
+    this.start();
+  }
+
+  /** Ask for a pairing: only ever after a press, or once for a person who had a code in front of them. */
+  private start(): void {
+    if (this.busy) return;
+    this.cancelTimer();
+    this.busy = true;
+    this.draw({ kind: "loading" });
+    this.host.connect().then(
+      (result) => {
+        this.busy = false;
+        const payload = PairingCardController.answer(result);
+        if (!payload) {
+          this.end();
+          this.draw({ kind: "stopped", why: "trouble" });
+          return;
+        }
+        this.failures = 0;
+        this.apply(payload, true);
+      },
+      () => {
+        this.busy = false;
+        this.end();
+        this.draw({ kind: "stopped", why: "trouble" });
+      },
+    );
+  }
+
+  private read(): void {
+    if (this.ended || this.busy) return;
+    this.cancelTimer();
+    if (!this.stillWatching()) {
+      this.end();
+      this.draw({ kind: "stopped", why: "paused" });
+      return;
+    }
+    // Out of view, nothing is read; `cameBack` picks it up.
+    if (!this.timers.visible()) return;
+    this.busy = true;
+    this.host.watch(this.showing()).then(
+      (result) => {
+        this.busy = false;
+        const payload = PairingCardController.answer(result);
+        if (!payload) {
+          this.failed();
+          return;
+        }
+        this.failures = 0;
+        this.apply(payload, true);
+      },
+      () => {
+        this.busy = false;
+        this.failed();
+      },
+    );
+  }
+
+  private failed(): void {
+    if (this.ended) return;
+    this.failures += 1;
+    if (this.failures >= FAILURES_BEFORE_STOPPING) {
+      this.end();
+      this.draw({ kind: "stopped", why: "trouble" });
+      return;
+    }
+    this.readAfter(
+      RETRY_AFTER_MS[Math.min(this.failures, RETRY_AFTER_MS.length) - 1],
+    );
+  }
+
+  /** A tool result the card can act on: not an error, and carrying its part. */
+  private static answer(result: unknown): PairingCardPayload | null {
+    if (
+      result &&
+      typeof result === "object" &&
+      (result as { isError?: unknown }).isError === true
+    ) {
+      return null;
+    }
+    return readPairingCardPayload(result);
+  }
+
+  private showing(): Showing {
+    if (this.view.kind === "code") return "pairing";
+    return this.view.kind === "connecting" ? "connecting" : "nothing";
+  }
+
+  private stillWatching(): boolean {
+    return this.timers.now() - this.watchingSince < WATCH_FOR_MS;
+  }
+
+  private readAfter(ms: number): void {
+    if (this.ended) return;
+    this.cancelTimer();
+    this.cancel = this.timers.after(ms, () => {
+      this.cancel = undefined;
+      this.read();
+    });
+  }
+
+  private cancelTimer(): void {
+    this.cancel?.();
+    this.cancel = undefined;
+  }
+
+  private end(): void {
+    this.ended = true;
+    this.cancelTimer();
+  }
+
+  private draw(view: CardView): void {
+    this.view = view;
+    this.show(view);
+  }
+}

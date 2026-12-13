@@ -19,3 +19,16 @@ export async function qrImage(text: string): Promise<Buffer> {
     color: { dark: "#000000", light: "#ffffff" },
   });
 }
+
+/**
+ * The same code as one `<svg>` document, for the pairing card: sharp at any
+ * size, and drawn here so the card needs no drawing code of its own.
+ */
+export async function qrSvg(text: string): Promise<string> {
+  return QRCode.toString(text, {
+    type: "svg",
+    margin: 2,
+    errorCorrectionLevel: "M",
+    color: { dark: "#000000", light: "#ffffff" },
+  });
+}

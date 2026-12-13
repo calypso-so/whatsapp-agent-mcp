@@ -7,6 +7,7 @@ import {
   type UsageNotices,
 } from "@calypsohq/elephant-mcp-server/kit";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { PairingCardRollout } from "./card/PairingCardRollout.js";
 import type { ToolCallLine } from "./notices/ToolCallLine.js";
 import type { WhatsAppAgentTool } from "./preset.js";
 import {
@@ -30,6 +31,8 @@ export type WhatsAppEndpointOptions = {
   readonly notices?: UsageNotices;
   /** Writes one log line per tool call; absent, nothing is written. */
   readonly toolLine?: ToolCallLine;
+  /** Who gets the pairing card; absent, nobody does. */
+  readonly pairingCard?: PairingCardRollout;
 };
 
 /**
@@ -57,6 +60,7 @@ export class WhatsAppEndpoint extends StatelessMcpEndpoint<
       grant: credential.grant,
       notices: this.options.notices,
       toolLine: this.options.toolLine,
+      pairingCard: this.options.pairingCard,
       ...(credential.accessToken && credential.grant?.team
         ? {
             pairing: {

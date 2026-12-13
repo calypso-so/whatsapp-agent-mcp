@@ -39,6 +39,19 @@ It listens on `http://localhost:8080/whatsapp/mcp` over Streamable HTTP. Sign-in
 
 `whatsapp-overview`, `whatsapp-connection-status`, `whatsapp-connect-line`, `whatsapp-list-boards`, `whatsapp-list-chats`, `whatsapp-find-chat`, `whatsapp-open-chat`, `whatsapp-read-messages`, `whatsapp-list-follow-ups`, `whatsapp-agent-activity` and `whatsapp-list-conversations`. Two scopes: `whatsapp:read` for the ten tools that read (all marked read-only), `whatsapp:connect` for the one that pairs the person's own phone. That one calls the console's pairing proxy with the person's own access token, so the console's checks (membership, plan, room for a free line) apply unchanged; the QR code is returned as an image and as `qr_code`, the text the image encodes, for an assistant that draws the code when it cannot show the image. Neither is ever logged.
 
+### The pairing card
+
+A host that supports MCP Apps (ChatGPT, Claude) can draw a card beside the connect tool's answer. The card shows the code, counts it down, puts the next one in its place by itself and turns green when the phone is linked, so the assistant does not have to be asked for each new code. It reads the line through one more tool, `whatsapp-pairing-watch`, which is for the card alone (hosts never offer it to the model) and only reads: it starts, renews and changes nothing. The card loads nothing from outside and calls nothing but this server's own tools, through the host.
+
+A caller offered the card still gets the full answer, so a host that draws no card loses nothing. The card is being rolled out workspace by workspace; a workspace without it is offered exactly the eleven tools above.
+
+To see the card work without a host and without a phone, on made-up codes:
+
+```bash
+npm run build
+npm run card:dev   # then open http://localhost:8767
+```
+
 ## Logs
 
 The server writes JSON lines to stdout: one for each HTTP request, and one for each tool call.
@@ -52,7 +65,7 @@ The server writes JSON lines to stdout: one for each HTTP request, and one for e
 | `tool` | The tool that ran |
 | `team`, `client` | The workspace's id and the name the AI client registered with. Both are `null` for a call made with an API key |
 | `ms` | How long the call took |
-| `outcome` | `ok` or `error`. The two connection tools say what they found instead: `code_shown`, `connected`, `connecting`, `already_connected`, `refused`, `too_many`, `use_channels`, `no_token` or `not_connected` |
+| `outcome` | `ok` or `error`. The two connection tools say what they found instead: `code_shown`, `connected`, `connecting`, `already_connected`, `refused`, `too_many`, `use_channels`, `no_token` or `not_connected`. The pairing card reads the line every few seconds, and only an ending it saw is written: `card_connected` or `card_stopped` |
 | `attempt`, `seconds` | With a code: which code of this pairing it is, and the seconds it is good for |
 | `reason`, `http` | With a refusal: why (`full`, `unentitled`, `forbidden`, `unauthorized` or `unavailable`) and the console's HTTP status |
 
@@ -65,6 +78,7 @@ npm ci
 npm test          # build + node --test
 npm run lint
 npm run smoke     # starts the HTTP server locally and probes health, the sign-in challenge and 405s
+npm run card:dev  # the pairing card on made-up codes, at http://localhost:8767
 npm start         # node dist/index.js
 ```
 

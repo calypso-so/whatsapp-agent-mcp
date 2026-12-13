@@ -11,6 +11,7 @@ import {
   TokenCipher,
 } from "@calypsohq/elephant-mcp-server/kit";
 import { createRemoteJWKSet } from "jose";
+import { PairingCardRollout } from "./card/PairingCardRollout.js";
 import type { GlamaClaim } from "./GlamaClaim.js";
 import { ToolCallLine } from "./notices/ToolCallLine.js";
 import { summarizeWhatsAppArgs } from "./notices/WhatsAppUsageSummary.js";
@@ -34,6 +35,9 @@ export function composeWhatsAppServer(
   config: HttpConfig,
   packageInfo: PackageInfo,
   glamaClaim?: GlamaClaim,
+  // WHATSAPP_PAIRING_CARD_TEAMS: the workspaces offered the pairing card.
+  // Unset, nobody is, and every tool list is the one before the card.
+  pairingCard: PairingCardRollout = PairingCardRollout.fromEnv(process.env),
 ): HttpServer {
   const metadata = new ProtectedResourceMetadata(
     config.publicBaseUrl,
@@ -80,6 +84,7 @@ export function composeWhatsAppServer(
         notices,
         // One line per tool call on stdout, with or without the Slack channel.
         toolLine: new ToolCallLine(),
+        pairingCard,
       }),
     ],
     metadata,

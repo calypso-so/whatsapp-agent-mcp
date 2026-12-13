@@ -27,6 +27,8 @@ export type WhatsAppContext = {
    * pairing link. Absent for a project key and on a token that carries none.
    */
   readonly clientName?: string;
+  /** The workspace the caller's grant names. Absent for a project key. */
+  readonly team?: string;
   /** Where a connection tool leaves what it found, for the operator channel. */
   readonly outcomes?: ToolOutcomes;
 };

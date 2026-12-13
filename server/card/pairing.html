@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Connect WhatsApp</title>
+<style>
+  /* The host's own colours and type where it hands them over; these where it does not. */
+  :root {
+    --card-bg: var(--color-background-primary, #ffffff);
+    --card-surface: var(--color-background-secondary, #f4f4f5);
+    --card-fg: var(--color-text-primary, #18181b);
+    --card-muted: var(--color-text-secondary, #5f6368);
+    --card-border: var(--color-border-primary, #e4e4e7);
+    --card-accent: #1daa61;
+    --card-accent-ink: #ffffff;
+    --card-done-bg: #e7f8ee;
+    --card-done-fg: #0b6b3a;
+    --card-radius: var(--border-radius-lg, 14px);
+    font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --card-bg: var(--color-background-primary, #1f1f1f);
+    --card-surface: var(--color-background-secondary, #2a2a2a);
+    --card-fg: var(--color-text-primary, #f4f4f5);
+    --card-muted: var(--color-text-secondary, #a1a1aa);
+    --card-border: var(--color-border-primary, #3f3f46);
+    --card-accent: #21c063;
+    --card-accent-ink: #06240f;
+    --card-done-bg: #12321f;
+    --card-done-fg: #8be0ae;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--card-bg); color: var(--card-fg); -webkit-font-smoothing: antialiased; }
+  .card { padding: 16px; display: grid; gap: 14px; }
+  .top { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
+  .top img { width: 26px; height: 26px; border-radius: 7px; }
+  .body { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+  @media (max-width: 460px) { .body { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+  /* A QR code is read against white, whatever the theme. */
+  .qr { width: 196px; height: 196px; background: #ffffff; border-radius: var(--card-radius); padding: 8px; border: 1px solid var(--card-border); }
+  .qr img { width: 100%; height: 100%; display: block; transition: opacity .25s ease; }
+  .qr.late img { opacity: .12; }
+  .bar { height: 4px; border-radius: 999px; background: var(--card-border); overflow: hidden; margin-top: 10px; }
+  .bar i { display: block; height: 100%; width: 100%; background: var(--card-accent); transform-origin: left; transition: transform .5s linear; }
+  h1 { font-size: 17px; line-height: 1.3; margin: 0 0 6px; font-weight: 600; }
+  p { margin: 0; color: var(--card-muted); font-size: 14px; line-height: 1.45; }
+  ol { margin: 8px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+  @media (max-width: 460px) { ol { text-align: left; display: inline-block; } }
+  .small { font-size: 12.5px; margin-top: 8px; min-height: 2.9em; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  @media (max-width: 460px) { .row { justify-content: center; } }
+  button { font: inherit; font-size: 14px; border-radius: 999px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--card-border); background: var(--card-surface); color: var(--card-fg); }
+  button:focus-visible { outline: 2px solid var(--card-accent); outline-offset: 2px; }
+  button.primary { background: var(--card-accent); border-color: var(--card-accent); color: var(--card-accent-ink); font-weight: 600; }
+  .done { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--card-radius); background: var(--card-done-bg); color: var(--card-done-fg); }
+  .done svg { flex: none; }
+  .done p { color: inherit; opacity: .85; }
+  .link { font-size: 12.5px; color: var(--card-muted); word-break: break-all; margin-top: 8px; }
+  /* Last, so it wins over the layouts above. */
+  [hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) { .qr img, .bar i { transition: none; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top"><img src="__CARD_LOGO__" alt="" /><span id="product"></span></div>
+
+  <div id="loading" role="status"><p id="loadingText"></p></div>
+
+  <div id="code" class="body" hidden>
+    <div>
+      <div class="qr" id="qr"><img id="qrImage" alt="" /></div>
+      <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+    </div>
+    <div>
+      <h1 id="scanTitle">Scan with the phone that has your WhatsApp</h1>
+      <ol id="steps"></ol>
+      <p class="small" id="countdown" aria-live="off"></p>
+      <div class="row"><button id="bigger" type="button"></button></div>
+    </div>
+  </div>
+
+  <div id="connecting" role="status" hidden><p id="connectingText"></p></div>
+
+  <div id="connected" role="status" hidden>
+    <div class="done">
+      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor" opacity=".15"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><b id="connectedTitle"></b><p id="connectedText"></p></div>
+    </div>
+    <div class="row"><button class="primary" id="waiting" type="button"></button></div>
+  </div>
+
+  <div id="stopped" role="status" hidden>
+    <h1 id="stoppedTitle">The codes ran out before a scan.</h1>
+    <p id="stoppedText"></p>
+    <div class="row">
+      <button class="primary" id="start" type="button"></button>
+      <button id="stoppedBigger" type="button"></button>
+    </div>
+  </div>
+
+  <div id="cannot" role="status" hidden>
+    <h1 id="cannotTitle">This WhatsApp can't be connected from here.</h1>
+    <p id="cannotText"></p>
+    <div class="row"><button class="primary" id="fix" type="button"></button></div>
+  </div>
+
+  <p class="link" id="linkShown" hidden></p>
+</div>
+<script>__CARD_SCRIPT__</script>
+</body>
+</html>

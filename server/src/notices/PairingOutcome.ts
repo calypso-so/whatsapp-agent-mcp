@@ -38,6 +38,18 @@ export type ToolOutcome =
       readonly lineBefore?: string;
     }
   | {
+      /** The pairing card's own read (`whatsapp-pairing-watch`). */
+      readonly kind: "watched";
+      readonly state:
+        | "pairing"
+        | "connecting"
+        | "connected"
+        | "stopped"
+        | "cannot_pair";
+      /** What the card said it was showing before the read. */
+      readonly was?: "nothing" | "pairing" | "connecting";
+    }
+  | {
       readonly kind: "connection";
       readonly connected: boolean;
       readonly state: string;
@@ -91,6 +103,23 @@ const CODES: Record<CodeShown, string> = {
   reused: "same code again",
 };
 
+/**
+ * Whether a call is worth telling anyone about.
+ *
+ * The pairing card reads the line every few seconds, and nearly every read
+ * finds what the last one found. Only an ending is news, and only once: the
+ * phone linked, or the codes ran out, while the card had a pairing on
+ * screen. A card opened again later finds the same ending with nothing on
+ * screen, and that is not news. Every other tool's call always is.
+ */
+export function isNews(outcome: ToolOutcome | null): boolean {
+  if (outcome?.kind !== "watched") return true;
+  const wasPairing = outcome.was === "pairing" || outcome.was === "connecting";
+  return (
+    wasPairing && (outcome.state === "connected" || outcome.state === "stopped")
+  );
+}
+
 /** A state name as the runtime or the console wrote it, kept to a short plain token. */
 export function stateName(value: unknown, fallback: string): string {
   const name =
@@ -125,6 +154,11 @@ function said(outcome: ToolOutcome): string {
         return "⚠️ Refused · pairing service did not answer";
       return `⚠️ Refused · ${REFUSALS[outcome.reason]} (HTTP ${outcome.httpStatus})`;
     }
+    case "watched":
+      if (outcome.state === "connected") return "Connected · seen by the card";
+      if (outcome.state === "stopped")
+        return "⚠️ Codes ran out, none scanned · seen by the card";
+      return `Card read · ${outcome.state}`;
     case "connection": {
       if (outcome.connected) return "Connected";
       const fix = outcome.canPairByQr ? "scan needed" : "managed in Channels";

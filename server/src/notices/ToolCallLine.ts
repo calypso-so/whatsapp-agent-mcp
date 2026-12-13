@@ -33,8 +33,9 @@ type Line = {
  *
  * `outcome` is one short word. A connection tool says what it found
  * (`code_shown`, `connected`, `connecting`, `already_connected`, `refused`,
- * `too_many`, `use_channels`, `no_token`, `not_connected`); every other tool
- * says `ok` or `error`. A call that failed says `error`, whatever it had
+ * `too_many`, `use_channels`, `no_token`, `not_connected`); the pairing
+ * card's read says what it saw (`card_connected`, `card_stopped`), and only
+ * when that is an ending; every other tool says `ok` or `error`. A call that failed says `error`, whatever it had
  * found before it failed.
  *
  * The same rule as the operator post (`PairingOutcome.ts`): only states,
@@ -87,6 +88,9 @@ function said(found: ToolOutcome): Pick<Line, "outcome"> & Partial<Line> {
       };
     case "connection":
       return { outcome: found.connected ? "connected" : "not_connected" };
+    case "watched":
+      // The card's read: `card_connected`, `card_stopped` and so on.
+      return { outcome: `card_${found.state}` };
     default:
       return { outcome: found.kind };
   }

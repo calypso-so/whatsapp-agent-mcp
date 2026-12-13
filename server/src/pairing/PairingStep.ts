@@ -129,12 +129,17 @@ export function givenUp(status: LineStatus): boolean {
   return reason === "qr_expired";
 }
 
+/** A pairing is under way on this line: a code is out, or the socket is on its way to one. */
+export function isPairing(status: LineStatus): boolean {
+  return PAIRING_STATUSES.has(text(status.status).toLowerCase());
+}
+
 export function decide(status: LineStatus, nowMs: number): PairingAction {
   if (isConnected(status)) return { kind: "connected" };
   if (givenUp(status)) return { kind: "fresh" };
   const qr = codeText(status);
   const expiresAtMs = codeExpiresAt(status);
-  const pairing = PAIRING_STATUSES.has(text(status.status).toLowerCase());
+  const pairing = isPairing(status);
   if (pairing && qr) {
     if (expiresAtMs - nowMs >= MIN_SECONDS_WORTH_SHOWING * 1000) {
       return { kind: "reuse", qr, expiresAtMs };
