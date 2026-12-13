@@ -1,5 +1,10 @@
 import type { LineStatus } from "../api/WhatsAppPairing.js";
-import { codeExpiresAt, givenUp, isConnected } from "./PairingStep.js";
+import {
+  codeExpiresAt,
+  codeText,
+  givenUp,
+  isConnected,
+} from "./PairingStep.js";
 
 /** How often the line is read while a code is waited out. */
 export const POLL_MS = 1_500;
@@ -54,10 +59,6 @@ export class NextCode {
 
   private static same(lapsing: LineStatus, current: LineStatus): boolean {
     if (isConnected(current) || givenUp(current)) return false;
-    return NextCode.code(current) === NextCode.code(lapsing);
-  }
-
-  private static code(status: LineStatus): string {
-    return typeof status.qr === "string" ? status.qr.trim() : "";
+    return codeText(current) === codeText(lapsing);
   }
 }

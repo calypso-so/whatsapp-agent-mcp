@@ -71,6 +71,11 @@ function metadata(status: LineStatus): Record<string, unknown> {
     : {};
 }
 
+/** The code the status carries, as the text WhatsApp expects; empty when there is none. */
+export function codeText(status: LineStatus): string {
+  return text(status.qr);
+}
+
 /** When the code the status carries was issued; zero when the runtime did not say. */
 function codeIssuedAt(status: LineStatus): number {
   return number(status.qr_updated_at_unix) || number(status.qrUpdatedAtUnix);
@@ -127,7 +132,7 @@ export function givenUp(status: LineStatus): boolean {
 export function decide(status: LineStatus, nowMs: number): PairingAction {
   if (isConnected(status)) return { kind: "connected" };
   if (givenUp(status)) return { kind: "fresh" };
-  const qr = text(status.qr);
+  const qr = codeText(status);
   const expiresAtMs = codeExpiresAt(status);
   const pairing = PAIRING_STATUSES.has(text(status.status).toLowerCase());
   if (pairing && qr) {

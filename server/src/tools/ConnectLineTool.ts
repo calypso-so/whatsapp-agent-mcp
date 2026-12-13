@@ -1,22 +1,9 @@
 import { McpTool } from "@calypsohq/elephant-mcp-server/kit";
-import { PairingRefused } from "../api/WhatsAppPairing.js";
 import { CONNECT } from "../groups.js";
 import { stateName, type ToolOutcome } from "../notices/PairingOutcome.js";
-import { NextCode } from "../pairing/NextCode.js";
-import {
-  attemptOf,
-  codeExpiresAt,
-  decide,
-  isConnected,
-  MAX_CODES,
-  nextStep,
-  type PairingLinks,
-  type PairingMoment,
-  retryHint,
-  secondsToSay,
-  TO_SHOW,
-} from "../pairing/PairingStep.js";
-import { qrImage } from "../pairing/QrImage.js";
+import { PairingAnswer } from "../pairing/PairingAnswer.js";
+import { PairingSession } from "../pairing/PairingSession.js";
+import type { PairingLinks } from "../pairing/PairingStep.js";
 import { billingUrl, channelsUrl, pairingUrl } from "../WhatsAppConsole.js";
 import type { WhatsAppContext } from "./WhatsAppTool.js";
 
@@ -31,6 +18,11 @@ import type { WhatsAppContext } from "./WhatsAppTool.js";
  * Called again it returns the current code or a fresh one, until the line is
  * connected, and then says so. It has no inputs: nothing a person could be
  * asked to type into a chat (a code, a number) exists here.
+ *
+ * The tool itself only joins three parts: who may pair at all (the console's
+ * view of the line), where the pairing stands (`PairingSession`), and the
+ * answer for that (`PairingAnswer`). Each place a call can end leaves one
+ * note for the operator channel.
  */
 export class ConnectLineTool extends McpTool<WhatsAppContext> {
   readonly name = "whatsapp-connect-line";
@@ -59,119 +51,65 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
     const note = (outcome: ToolOutcome) =>
       context.outcomes?.record(args, outcome);
     const connection = await this.connection(context);
-    const links = ConnectLineTool.links(
-      connection.workspaceId,
-      context.clientName,
+    const answer = new PairingAnswer(
+      ConnectLineTool.links(connection.workspaceId, context.clientName),
     );
     if (connection.connected) {
       note({ kind: "already_connected" });
-      return this.answer({ kind: "already_connected" }, links);
+      return answer.words({ kind: "already_connected" });
     }
     if (!connection.canPairByQr) {
       note({ kind: "use_channels" });
-      return this.answer({ kind: "use_channels" }, links);
+      return answer.words({ kind: "use_channels" });
     }
     if (!context.pairing) {
       note({ kind: "no_token" });
-      return this.answer({ kind: "no_token" }, links);
+      return answer.words({ kind: "no_token" });
     }
 
-    // The line's state before this call acted; unknown until the runtime says.
-    let lineBefore: string | undefined;
-    try {
-      const pairing = context.pairing;
-      let before = await pairing.status();
-      lineBefore = stateName(before.status, "not started");
-      let action = decide(before, Date.now());
-      if (action.kind === "wait") {
-        // The code out has seconds left and the runtime is about to replace
-        // it: the next one is shown instead, at the start of its life.
-        before = await new NextCode(() => pairing.status()).after(before);
-        action = decide(before, Date.now());
-        // Still the same code: ask the runtime once, as for any other line.
-        if (action.kind === "wait") action = { kind: "pair" };
-      }
-      if (action.kind === "connected") {
+    const progress = await new PairingSession(context.pairing).begin();
+    // The line's state before this call acted; unknown when it could not be read.
+    const lineBefore =
+      progress.lineBefore &&
+      stateName(progress.lineBefore.status, "not started");
+    switch (progress.kind) {
+      case "connected":
         note({ kind: "connected", lineBefore });
-        return this.answer({ kind: "connected" }, links);
-      }
-
-      const status =
-        action.kind === "reuse"
-          ? before
-          : await pairing.pair(action.kind === "fresh");
-      if (isConnected(status)) {
-        note({ kind: "connected", lineBefore });
-        return this.answer({ kind: "connected" }, links);
-      }
-
-      const qr = typeof status.qr === "string" ? status.qr.trim() : "";
-      if (!qr) {
+        return answer.words({ kind: "connected" });
+      case "connecting":
         note({ kind: "connecting", lineBefore });
-        return this.answer({ kind: "connecting" }, links);
-      }
-
-      const attempt = attemptOf(status);
-      if (attempt > MAX_CODES) {
-        note({ kind: "too_many", attempt, lineBefore });
-        return this.answer({ kind: "too_many" }, links, attempt);
-      }
-
-      const seconds = secondsToSay(
-        action.kind === "reuse" ? action.expiresAtMs : codeExpiresAt(status),
-        Date.now(),
-      );
-      const moment: PairingMoment =
-        action.kind === "fresh"
-          ? { kind: "restarted", seconds }
-          : attempt > 1
-            ? { kind: "renewed", seconds }
-            : { kind: "first", seconds };
-      note({
-        kind: "code",
-        attempt,
-        seconds,
-        code: action.kind === "reuse" ? "reused" : moment.kind,
-        lineBefore,
-      });
-      await context.log.event("info", "Pairing code shown.", {
-        tool: this.name,
-        attempt,
-        seconds,
-      });
-      return {
-        json: {
-          state: "pairing",
-          attempt,
-          qr_valid_for_seconds: seconds,
-          qr_expires_at: new Date(
-            action.kind === "reuse"
-              ? action.expiresAtMs
-              : codeExpiresAt(status) || Date.now() + seconds * 1000,
-          ).toISOString(),
-          // The same text the picture encodes, for an agent that draws it.
-          qr_code: qr,
-          to_show: TO_SHOW,
-          pairing_link: links.pairing,
-          next_step: nextStep(moment, links),
-        },
-        image: { data: await qrImage(qr), mimeType: "image/png" as const },
-      };
-    } catch (error) {
-      if (error instanceof PairingRefused) {
+        return answer.words({ kind: "connecting" });
+      case "too_many":
+        note({ kind: "too_many", attempt: progress.attempt, lineBefore });
+        return answer.words({ kind: "too_many" }, progress.attempt);
+      case "refused":
         note({
           kind: "refused",
-          reason: error.kind,
-          httpStatus: error.httpStatus,
+          reason: progress.reason,
+          httpStatus: progress.httpStatus,
           lineBefore,
         });
         await context.log.event("info", "Pairing refused by the console.", {
           tool: this.name,
-          reason: error.kind,
+          reason: progress.reason,
         });
-        return this.answer({ kind: "refused", reason: error.kind }, links);
+        return answer.words({ kind: "refused", reason: progress.reason });
+      case "code": {
+        const { code } = progress;
+        note({
+          kind: "code",
+          attempt: code.attempt,
+          seconds: code.seconds,
+          code: code.reused ? "reused" : code.arrival,
+          lineBefore,
+        });
+        await context.log.event("info", "Pairing code shown.", {
+          tool: this.name,
+          attempt: code.attempt,
+          seconds: code.seconds,
+        });
+        return answer.code(code);
       }
-      throw error;
     }
   }
 
@@ -187,28 +125,6 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
       canPairByQr: read.can_pair_by_qr === true,
       workspaceId:
         typeof read.workspace_id === "string" ? read.workspace_id : "",
-    };
-  }
-
-  private answer(moment: PairingMoment, links: PairingLinks, attempt?: number) {
-    const state =
-      moment.kind === "connected" || moment.kind === "already_connected"
-        ? "connected"
-        : moment.kind === "connecting"
-          ? "connecting"
-          : moment.kind === "too_many"
-            ? "pairing"
-            : "not_paired";
-    const retry = retryHint(moment);
-    return {
-      json: {
-        state,
-        ...(attempt ? { attempt } : {}),
-        ...(moment.kind === "refused" ? { reason: moment.reason } : {}),
-        ...(state !== "connected" ? { pairing_link: links.pairing } : {}),
-        next_step: nextStep(moment, links),
-        ...(retry ? { to_retry: retry } : {}),
-      },
     };
   }
 
