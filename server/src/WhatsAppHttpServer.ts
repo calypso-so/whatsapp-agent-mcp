@@ -4,7 +4,6 @@ import {
   type HttpServerOptions,
 } from "@calypsohq/elephant-mcp-server/kit";
 import type { GlamaClaim } from "./GlamaClaim.js";
-import { PairingCardSpike, SPIKE_PATH } from "./spike/PairingCardSpike.js";
 
 export type WhatsAppHttpServerOptions = HttpServerOptions & {
   /** Published under the endpoint when set; otherwise that address answers 404 like any other. */
@@ -20,8 +19,6 @@ export type WhatsAppHttpServerOptions = HttpServerOptions & {
 export class WhatsAppHttpServer extends HttpServer {
   private readonly glamaClaim?: GlamaClaim;
   private readonly logLine?: (line: Record<string, unknown>) => void;
-  /** SPIKE, to be removed: the pairing card demo on its own path. */
-  private readonly spike = new PairingCardSpike();
 
   constructor(options: WhatsAppHttpServerOptions) {
     super(options);
@@ -35,8 +32,6 @@ export class WhatsAppHttpServer extends HttpServer {
   ): Promise<void> {
     const claim = this.glamaClaim;
     const path = pathOf(req);
-    // SPIKE, to be removed: a demo of its own, before and apart from sign-in.
-    if (path === SPIKE_PATH) return this.spike.handle(req, res);
     if (!claim || path !== claim.path) return super.route(req, res);
     const started = Date.now();
     claim.answer(req.method, res);
