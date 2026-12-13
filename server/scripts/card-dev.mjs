@@ -13,7 +13,10 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import {
+  RateLimiter,
+  StatelessMcpEndpoint,
+} from "@calypsohq/elephant-mcp-server/kit";
 import { PairingCardRollout } from "../dist/card/PairingCardRollout.js";
 import { WHATSAPP_AGENT } from "../dist/preset.js";
 import { createWhatsAppMcpServer } from "../dist/WhatsAppMcpServer.js";
@@ -95,43 +98,52 @@ const rollout = PairingCardRollout.fromEnv({
   WHATSAPP_PAIRING_CARD_TEAMS: TEAM,
 });
 
-async function mcp(req, res, body) {
-  const server = createWhatsAppMcpServer({
-    preset: WHATSAPP_AGENT,
-    api: {
-      apiKey: "sk-dev-0123456789abcdef",
-      apiBaseUrl: "https://api.dev.invalid/v1",
-    },
-    packageInfo: { name: "whatsapp-agent-dev", version: "dev" },
-    principal: "grant:dev",
-    scopes: ["whatsapp:read", "whatsapp:connect"],
-    grant: { id: "dev", team: TEAM, clientName: "Stand-in host" },
-    pairing: {
-      consoleOrigin: "https://console.dev.invalid",
-      teamId: TEAM,
-      accessToken: "dev-token",
-    },
-    pairingCard: rollout,
-    toolLine: {
-      record: (call, found) =>
-        console.log(
-          "tool",
-          call.tool,
-          found?.kind ?? "",
-          found?.state ?? found?.code ?? "",
-        ),
-    },
-  });
-  const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-  });
-  res.on("close", () => {
-    void transport.close();
-    void server.close();
-  });
-  await server.connect(transport);
-  await transport.handleRequest(req, res, body);
+/**
+ * The real endpoint, as production serves it, for one made-up caller: the
+ * kit's transport and budget, and this repository's server behind them.
+ */
+class DevEndpoint extends StatelessMcpEndpoint {
+  async serverFor() {
+    return createWhatsAppMcpServer({
+      preset: WHATSAPP_AGENT,
+      api: {
+        apiKey: "sk-dev-0123456789abcdef",
+        apiBaseUrl: "https://api.dev.invalid/v1",
+      },
+      packageInfo: { name: "whatsapp-agent-dev", version: "dev" },
+      principal: "grant:dev",
+      scopes: ["whatsapp:read", "whatsapp:connect"],
+      grant: { id: "dev", team: TEAM, clientName: "Stand-in host" },
+      pairing: {
+        consoleOrigin: "https://console.dev.invalid",
+        teamId: TEAM,
+        accessToken: "dev-token",
+      },
+      pairingCard: rollout,
+      toolLine: {
+        record: (call, found) =>
+          console.log(
+            "tool",
+            call.tool,
+            found?.kind ?? "",
+            found?.state ?? found?.code ?? "",
+          ),
+      },
+    });
+  }
 }
+
+const endpoint = new DevEndpoint({
+  preset: WHATSAPP_AGENT,
+  // Everyone who reaches this machine's port is the one made-up caller.
+  authenticator: {
+    authenticate: async () => ({
+      principal: "grant:dev",
+      scopes: ["whatsapp:read", "whatsapp:connect"],
+    }),
+  },
+  limiter: new RateLimiter(100_000),
+});
 
 async function readJson(req) {
   let raw = "";
@@ -151,7 +163,7 @@ createServer(async (req, res) => {
       return;
     }
     if (req.method === "POST" && pathname === "/mcp") {
-      await mcp(req, res, await readJson(req));
+      await endpoint.handle(req, res, await readJson(req));
       return;
     }
     if (req.method === "POST" && pathname === "/dev/scan")

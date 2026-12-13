@@ -2,12 +2,12 @@ import {
   type CalypsoApiConfig,
   type GrantFacts,
   GrantScopes,
+  McpServer,
   ToolLogger,
   type ToolPreset,
   ToolRegistrar,
   type UsageNotices,
 } from "@calypsohq/elephant-mcp-server/kit";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WhatsAppPairing } from "./api/WhatsAppPairing.js";
 import { WhatsAppReads } from "./api/WhatsAppReads.js";
 import type { PairingCardRollout } from "./card/PairingCardRollout.js";

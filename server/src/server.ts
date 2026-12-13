@@ -85,6 +85,8 @@ export function composeWhatsAppServer(
         // One line per tool call on stdout, with or without the Slack channel.
         toolLine: new ToolCallLine(),
         pairingCard,
+        // WHATSAPP_NEW_PROTOCOL=on also answers the 2026-07-28 protocol.
+        newProtocol: config.newProtocol,
       }),
     ],
     metadata,

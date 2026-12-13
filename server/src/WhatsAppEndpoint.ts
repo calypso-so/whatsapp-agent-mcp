@@ -1,12 +1,12 @@
 import {
   type BearerAuthenticator,
   type Credential,
+  type McpServer,
   type RateLimiter,
   StatelessMcpEndpoint,
   type ToolPreset,
   type UsageNotices,
 } from "@calypsohq/elephant-mcp-server/kit";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { PairingCardRollout } from "./card/PairingCardRollout.js";
 import type { ToolCallLine } from "./notices/ToolCallLine.js";
 import type { WhatsAppAgentTool } from "./preset.js";
@@ -33,6 +33,8 @@ export type WhatsAppEndpointOptions = {
   readonly toolLine?: ToolCallLine;
   /** Who gets the pairing card; absent, nobody does. */
   readonly pairingCard?: PairingCardRollout;
+  /** Also answer the 2026-07-28 protocol; off unless said. */
+  readonly newProtocol?: boolean;
 };
 
 /**
