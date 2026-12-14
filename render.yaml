@@ -19,6 +19,10 @@ services:
         value: https://login.calypso.so
       - key: CALYPSO_API_BASE_URL
         value: https://api.calypso.so/v1
+      # Also answers the 2026-07-28 MCP protocol, beside the handshake one.
+      # "off" or unset, only the handshake protocol is answered.
+      - key: WHATSAPP_NEW_PROTOCOL
+        value: "on"
       # The same 32-byte key Calypso's authorization server seals grants with.
       # Unset, sign-in is off and only Calypso project keys are accepted.
       - key: WHATSAPP_TOKEN_ENC_KEY
