@@ -1,5 +1,6 @@
 import {
   type CalypsoApiConfig,
+  CardRegistrar,
   type GrantFacts,
   GrantScopes,
   McpServer,
@@ -123,6 +124,9 @@ export function createWhatsAppMcpServer(
           });
         }),
     );
+  }
+  for (const card of options.pairingCard?.earlierCards(tools) ?? []) {
+    CardRegistrar.ensure(server, card);
   }
   registerPrompts(server);
   return server;

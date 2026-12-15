@@ -17,6 +17,21 @@ import { consoleUrl } from "../WhatsAppConsole.js";
  * Its address carries a fingerprint of the page, so a host that kept an
  * older page under an older address never mixes it with a newer server.
  */
+
+/**
+ * The fingerprints of the pages published before this one.
+ *
+ * A host keeps the tool list it was given, the card's address in it, until
+ * it reads the server's list again, and it asks for the page by that address
+ * each time it draws the card. So an address that was ever published keeps
+ * answering, with the page of today. When the page changes, the fingerprint
+ * it had goes on this list.
+ */
+const EARLIER_FINGERPRINTS = ["b70b1978f0ff"];
+
+const address = (fingerprint: string) =>
+  `ui://whatsapp/pairing-${fingerprint}.html`;
+
 export class PairingCard extends McpCard {
   readonly name = "WhatsApp pairing card";
   readonly description =
@@ -30,8 +45,15 @@ export class PairingCard extends McpCard {
   ) {
     super();
     const fingerprint = createHash("sha256").update(page).digest("hex");
-    this.uri = `ui://whatsapp/pairing-${fingerprint.slice(0, 12)}.html`;
+    this.uri = address(fingerprint.slice(0, 12));
     this.domain = consoleUrl(env);
+  }
+
+  /** This page under each address an earlier page was published under. */
+  earlier(): readonly McpCard[] {
+    return EARLIER_FINGERPRINTS.map(address)
+      .filter((uri) => uri !== this.uri)
+      .map((uri) => new EarlierAddress(this, uri));
   }
 
   html(): string {
@@ -42,5 +64,26 @@ export class PairingCard extends McpCard {
   static builtPage(): string {
     const here = path.dirname(fileURLToPath(import.meta.url));
     return readFileSync(path.join(here, "pairing.html"), "utf8");
+  }
+}
+
+/** Today's page, answering at an address a host may still hold. */
+class EarlierAddress extends McpCard {
+  readonly name: string;
+  readonly description: string;
+  readonly domain: string;
+
+  constructor(
+    private readonly card: PairingCard,
+    readonly uri: string,
+  ) {
+    super();
+    this.name = `${card.name}, at ${uri}`;
+    this.description = card.description;
+    this.domain = card.domain;
+  }
+
+  html(): string {
+    return this.card.html();
   }
 }

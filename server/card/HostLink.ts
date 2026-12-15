@@ -3,11 +3,20 @@ import {
   applyDocumentTheme,
   applyHostStyleVariables,
 } from "@modelcontextprotocol/ext-apps";
-import type { CardHost, Showing } from "../src/card/PairingCardController.js";
+import type {
+  CardHost,
+  CardReport,
+  Showing,
+} from "../src/card/PairingCardController.js";
 import { CONNECT_TOOL, WATCH_TOOL } from "../src/card/PairingCardPayload.js";
+import { ReportedRead } from "../src/card/ReportedRead.js";
 
 /** How long one call to the server may take before the card counts it as failed. */
 const CALL_TIMEOUT_MS = 30_000;
+/** The most time out of view a read reports: a day. */
+const MOST_HIDDEN_MS = 86_400_000;
+/** The places a host may say it runs. */
+const PLATFORMS = new Set(["web", "desktop", "mobile"]);
 
 /**
  * The card's way to the host, and through it to this server's tools.
@@ -23,6 +32,15 @@ export class HostLink implements CardHost {
     {},
     // The card's height follows its content; the client reports it.
     { autoResize: true },
+  );
+
+  /** Where the host says it runs, when it says. */
+  private platform: string | undefined;
+  private readonly reads = new ReportedRead((args) =>
+    this.app.callServerTool(
+      { name: WATCH_TOOL, arguments: args },
+      { timeout: CALL_TIMEOUT_MS },
+    ),
   );
 
   /** The result the host hands the card: now, or one it kept. */
@@ -44,11 +62,17 @@ export class HostLink implements CardHost {
     this.look(this.app.getHostContext());
   }
 
-  watch(was: Showing): Promise<unknown> {
-    return this.app.callServerTool(
-      { name: WATCH_TOOL, arguments: { was } },
-      { timeout: CALL_TIMEOUT_MS },
-    );
+  watch(was: Showing, report: CardReport): Promise<unknown> {
+    return this.reads.read(was, {
+      hidden_ms: Math.min(Math.round(report.hiddenMs), MOST_HIDDEN_MS),
+      failed: report.failed,
+      // The shorter side of the device's screen tells a phone from a computer.
+      screen: Math.round(Math.min(window.screen.width, window.screen.height)),
+      touch: window.matchMedia("(pointer: coarse)").matches,
+      ...(PLATFORMS.has(this.platform ?? "")
+        ? { platform: this.platform }
+        : {}),
+    });
   }
 
   connect(): Promise<unknown> {
@@ -84,11 +108,13 @@ export class HostLink implements CardHost {
     context: ReturnType<App["getHostContext"]> | Record<string, unknown>,
   ): void {
     if (!context) return;
-    const { theme, styles, locale } = context as {
+    const { theme, styles, locale, platform } = context as {
       theme?: "light" | "dark";
       styles?: { variables?: Record<string, string> };
       locale?: string;
+      platform?: string;
     };
+    if (platform) this.platform = platform;
     if (theme) applyDocumentTheme(theme);
     if (styles?.variables) {
       applyHostStyleVariables(

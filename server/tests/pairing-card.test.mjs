@@ -423,6 +423,32 @@ test("a caller with no token of their own is told so by the card too", async () 
   await client.close();
 });
 
+// --- a host that still holds the address of the page before -------------------
+
+test("the address the page had before still answers, with the page of today", async () => {
+  // The address production gave out until the card began to report on itself.
+  const before = "ui://whatsapp/pairing-b70b1978f0ff.html";
+  const client = await connect();
+  const { tools } = await client.listTools();
+  const uri = tools.find((tool) => tool.name === "whatsapp-connect-line")._meta
+    .ui.resourceUri;
+  assert.notEqual(uri, before);
+
+  const [today] = (await client.readResource({ uri })).contents;
+  const [kept] = (await client.readResource({ uri: before })).contents;
+  assert.deepEqual(kept, { ...today, uri: before });
+  // The tools name only today's address.
+  assert.doesNotMatch(JSON.stringify(tools), /b70b1978f0ff/);
+  await client.close();
+
+  // A caller who is not offered the card finds no page at either address.
+  const without = await connect({ card: false });
+  for (const address of [uri, before]) {
+    await assert.rejects(without.readResource({ uri: address }));
+  }
+  await without.close();
+});
+
 // --- what the operator hears ----------------------------------------------------
 
 test("every read of the card is logged; only an ending is posted, once, and a failure is", async () => {
@@ -513,6 +539,82 @@ test("every read of the card is logged; only an ending is posted, once, and a fa
   proxy.status = liveCode(1, 5_000);
   await start(client);
   assert.equal(told()[3].outcome, "code_shown");
+  await client.close();
+});
+
+test("what the card says of itself is logged with its read; a value out of range is refused", async () => {
+  const heard = { lines: [], posts: [] };
+  const client = await connect({ heard });
+  const told = (args) =>
+    client.callTool({ name: "whatsapp-pairing-watch", arguments: args });
+
+  proxy.status = liveCode(2, 4_000);
+  const result = await told({
+    was: "pairing",
+    hidden_ms: 41_000,
+    failed: 2,
+    screen: 390,
+    touch: true,
+    platform: "mobile",
+  });
+  // The report changes nothing in the answer.
+  assert.equal(readPairingCardPayload(result).code.seq, 2);
+  const { left_ms, ...line } = heard.lines[0];
+  assert.deepEqual(line, {
+    evt: "tool",
+    tool: "whatsapp-pairing-watch",
+    team: "team-1",
+    client: "ChatGPT",
+    outcome: "card_read",
+    saw: "pairing",
+    was: "pairing",
+    attempt: 2,
+    hidden_ms: 41_000,
+    failed: 2,
+    screen: 390,
+    touch: true,
+    platform: "mobile",
+  });
+
+  // A card in view on a computer: no failures to tell, no platform given.
+  await told({
+    was: "pairing",
+    hidden_ms: 0,
+    failed: 0,
+    screen: 900,
+    touch: false,
+  });
+  const { failed, platform, hidden_ms, screen, touch } = heard.lines[1];
+  assert.deepEqual(
+    { failed, platform, hidden_ms, screen, touch },
+    {
+      failed: undefined,
+      platform: undefined,
+      hidden_ms: 0,
+      screen: 900,
+      touch: false,
+    },
+  );
+
+  // An ending carries the report too.
+  proxy.status = { status: "connected", connected: true };
+  await told({ was: "pairing", hidden_ms: 0, screen: 390, touch: true });
+  assert.equal(heard.lines[2].outcome, "card_connected");
+  assert.equal(heard.lines[2].screen, 390);
+
+  // Nothing but a number, a yes or no, or one of three words reaches the log.
+  for (const bad of [
+    { screen: -1 },
+    { hidden_ms: 1.5 },
+    { platform: "a phone number, +1 555 0100" },
+    { touch: "yes" },
+  ]) {
+    const refused = await told({ was: "pairing", ...bad }).catch(() => ({
+      isError: true,
+    }));
+    assert.equal(refused.isError, true, JSON.stringify(bad));
+  }
+  assert.doesNotMatch(JSON.stringify(heard.lines), /555/);
   await client.close();
 });
 

@@ -18,6 +18,54 @@ const inputSchema = {
     .describe(
       "What the card was showing before this read. Set by the card; it changes nothing in the answer.",
     ),
+  hidden_ms: z
+    .number()
+    .int()
+    .min(0)
+    .max(86_400_000)
+    .optional()
+    .describe(
+      "Milliseconds the card was out of view since its last read. Set by the card; it changes nothing in the answer.",
+    ),
+  failed: z
+    .number()
+    .int()
+    .min(0)
+    .max(100)
+    .optional()
+    .describe(
+      "Reads that failed in a row before this one. Set by the card; it changes nothing in the answer.",
+    ),
+  screen: z
+    .number()
+    .int()
+    .min(0)
+    .max(20_000)
+    .optional()
+    .describe(
+      "The shorter side of the device's screen, in CSS pixels. Set by the card; it changes nothing in the answer.",
+    ),
+  touch: z
+    .boolean()
+    .optional()
+    .describe(
+      "Whether the device is used by touch. Set by the card; it changes nothing in the answer.",
+    ),
+  platform: z
+    .enum(["web", "desktop", "mobile"])
+    .optional()
+    .describe(
+      "Where the host says it runs. Set by the card; it changes nothing in the answer.",
+    ),
+};
+
+type WatchArgs = {
+  was?: (typeof SHOWING)[number];
+  hidden_ms?: number;
+  failed?: number;
+  screen?: number;
+  touch?: boolean;
+  platform?: "web" | "desktop" | "mobile";
 };
 
 /**
@@ -36,6 +84,10 @@ const inputSchema = {
  * between calls, so that is how an ending is told from a repeat: connected
  * after a code was on screen is a scan; connected with nothing on screen is
  * an old card opened again.
+ *
+ * The other inputs are the card's report of itself, for the server's log
+ * only: how long it was out of view, the reads that failed, and the device.
+ * A card that stops reading is then told from one whose tab or app was left.
  */
 export class WatchPairingTool extends McpTool<
   WhatsAppContext,
@@ -60,12 +112,20 @@ export class WatchPairingTool extends McpTool<
   };
   protected readonly failure = "Could not read the pairing.";
 
-  protected async run(
-    args: { was?: (typeof SHOWING)[number] },
-    context: WhatsAppContext,
-  ) {
+  protected async run(args: WatchArgs, context: WhatsAppContext) {
+    // What the card says of itself goes to the log with what the read found.
+    const card = {
+      hiddenMs: args.hidden_ms,
+      failed: args.failed,
+      screen: args.screen,
+      touch: args.touch,
+      platform: args.platform,
+    };
     const note = (outcome: ToolOutcome) =>
-      context.outcomes?.record(args, outcome);
+      context.outcomes?.record(
+        args,
+        outcome.kind === "watched" ? { ...outcome, card } : outcome,
+      );
     // The link is the same one the connect tool gave; the card already has it.
     const answer = new PairingAnswer(
       ConnectLineTool.links(context.team ?? "", context.clientName),

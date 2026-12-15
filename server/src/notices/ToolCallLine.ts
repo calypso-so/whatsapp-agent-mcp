@@ -28,6 +28,11 @@ type Line = {
   saw?: string;
   was?: string;
   left_ms?: number;
+  hidden_ms?: number;
+  failed?: number;
+  screen?: number;
+  touch?: boolean;
+  platform?: string;
 };
 
 /**
@@ -40,7 +45,8 @@ type Line = {
  * card's read says the ending it saw (`card_connected`, `card_stopped`) or,
  * for every read between, `card_read` with what it found (`saw`), what the
  * card had on screen (`was`) and, with a code, which one and what it had
- * left; every other tool says `ok` or `error`. A call that failed says
+ * left, and either with what the card said of itself (time out of view,
+ * failed reads, the device); every other tool says `ok` or `error`. A call that failed says
  * `error`, whatever it had found before it failed.
  *
  * The same rule as the operator post (`PairingOutcome.ts`): only states,
@@ -102,10 +108,25 @@ function said(found: ToolOutcome): Pick<Line, "outcome"> & Partial<Line> {
         ...(found.was ? { was: found.was } : {}),
         ...(found.attempt === undefined ? {} : { attempt: found.attempt }),
         ...(found.leftMs === undefined ? {} : { left_ms: found.leftMs }),
+        ...about(found.card),
       };
     default:
       return { outcome: found.kind };
   }
+}
+
+/** The card's report of itself. Each value was checked as a number, a yes or no, or one of three words. */
+function about(
+  card: Extract<ToolOutcome, { kind: "watched" }>["card"],
+): Partial<Line> {
+  if (!card) return {};
+  return {
+    ...(card.hiddenMs === undefined ? {} : { hidden_ms: card.hiddenMs }),
+    ...(card.failed ? { failed: card.failed } : {}),
+    ...(card.screen === undefined ? {} : { screen: card.screen }),
+    ...(card.touch === undefined ? {} : { touch: card.touch }),
+    ...(card.platform === undefined ? {} : { platform: card.platform }),
+  };
 }
 
 /**

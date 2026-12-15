@@ -22,6 +22,7 @@ const EVERYONE = "*";
 export class PairingCardRollout {
   private readonly connect?: ConnectLineTool;
   private readonly watch?: WatchPairingTool;
+  private readonly earlier: readonly McpCard[] = [];
 
   private constructor(
     private readonly everyone: boolean,
@@ -34,6 +35,7 @@ export class PairingCardRollout {
       const built = card();
       this.connect = new ConnectLineTool(built);
       this.watch = new WatchPairingTool(built);
+      if (built instanceof PairingCard) this.earlier = built.earlier();
     }
   }
 
@@ -59,6 +61,14 @@ export class PairingCardRollout {
   enabledFor(team: string | undefined): boolean {
     if (!this.connect) return false;
     return this.everyone || (team !== undefined && this.teams.has(team));
+  }
+
+  /**
+   * The card under the addresses it had before, for a caller who is offered
+   * the card: a host that still holds one of them finds the page there.
+   */
+  earlierCards(tools: readonly WhatsAppAgentTool[]): readonly McpCard[] {
+    return this.watch && tools.includes(this.watch) ? this.earlier : [];
   }
 
   /** The tools this caller is offered, given the ones the preset offers them. */

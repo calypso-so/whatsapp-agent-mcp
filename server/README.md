@@ -68,6 +68,7 @@ The server writes JSON lines to stdout: one for each HTTP request, and one for e
 | `outcome` | `ok` or `error`. The two connection tools say what they found instead: `code_shown`, `connected`, `connecting`, `already_connected`, `refused`, `too_many`, `use_channels`, `no_token` or `not_connected`. The pairing card reads the line every few seconds: an ending it saw is `card_connected` or `card_stopped`, and every read between is `card_read` |
 | `attempt`, `seconds` | With a code: which code of this pairing it is, and the seconds it is good for |
 | `saw`, `was`, `left_ms` | With a read by the pairing card: what it found (`pairing`, `connecting`, `connected`, `stopped` or `cannot_pair`), what the card had on screen before, and, with a code, the milliseconds that code had left. `attempt` says which code it is |
+| `hidden_ms`, `failed`, `screen`, `touch`, `platform` | What the pairing card says of itself with a read: the milliseconds it was out of view since its last read, the reads that failed in a row before this one (left out when none), the shorter side of the device's screen in CSS pixels, whether the device is used by touch, and where the host says it runs (`web`, `desktop` or `mobile`, when it says) |
 | `reason`, `http` | With a refusal: why (`full`, `unentitled`, `forbidden`, `unauthorized` or `unavailable`) and the console's HTTP status |
 
 The line never carries the QR code, the pairing link or a token, and never an email, a person's name or a phone number. Nothing the caller typed and nothing from an answer is written to it.

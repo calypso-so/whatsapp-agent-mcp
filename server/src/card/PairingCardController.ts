@@ -54,10 +54,21 @@ export type CardView =
       readonly fixLink: string;
     };
 
+/**
+ * What the card says about itself with a read, for the server's log. It
+ * changes nothing in the answer.
+ */
+export type CardReport = {
+  /** How long the card was out of view since the last read that was answered. */
+  readonly hiddenMs: number;
+  /** Reads that failed in a row before this one. */
+  readonly failed: number;
+};
+
 /** The card's two calls, through the host, to this server's own tools. */
 export interface CardHost {
   /** Read the line. Starts nothing. */
-  watch(was: Showing): Promise<unknown>;
+  watch(was: Showing, report: CardReport): Promise<unknown>;
   /** Start a pairing, or pick up the one running. */
   connect(): Promise<unknown>;
 }
@@ -101,6 +112,10 @@ export class PairingCardController {
   private ended = false;
   private watchingSince: number;
   private cancel: (() => void) | undefined;
+  /** When the card went out of view; unset while it is in view. */
+  private hiddenSince: number | undefined;
+  /** Time out of view not yet told to the server. */
+  private hiddenMs = 0;
 
   constructor(
     private readonly host: CardHost,
@@ -109,6 +124,7 @@ export class PairingCardController {
   ) {
     this.clock = new PairingClock(() => timers.now());
     this.watchingSince = timers.now();
+    if (!timers.visible()) this.hiddenSince = timers.now();
   }
 
   /**
@@ -138,8 +154,17 @@ export class PairingCardController {
     this.start();
   }
 
+  /** The card went out of view: scrolled away, or its tab or app left. */
+  wentAway(): void {
+    this.hiddenSince ??= this.timers.now();
+  }
+
   /** The card came back into view. */
   cameBack(): void {
+    if (this.hiddenSince !== undefined) {
+      this.hiddenMs += this.timers.now() - this.hiddenSince;
+      this.hiddenSince = undefined;
+    }
     if (!this.ended) this.read();
   }
 
@@ -253,7 +278,8 @@ export class PairingCardController {
     // Out of view, nothing is read; `cameBack` picks it up.
     if (!this.timers.visible()) return;
     this.busy = true;
-    this.host.watch(this.showing()).then(
+    const hiddenMs = this.hiddenMs;
+    this.host.watch(this.showing(), { hiddenMs, failed: this.failures }).then(
       (result) => {
         this.busy = false;
         const payload = PairingCardController.answer(result);
@@ -261,6 +287,8 @@ export class PairingCardController {
           this.failed();
           return;
         }
+        // Told once: a read that failed keeps it for the next.
+        this.hiddenMs -= hiddenMs;
         this.failures = 0;
         this.apply(payload, true);
       },

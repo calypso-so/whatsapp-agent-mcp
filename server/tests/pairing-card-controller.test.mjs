@@ -31,6 +31,7 @@ function card({ watch = [], connect = [], visible = true } = {}) {
   let seen = visible;
   const timers = [];
   const calls = [];
+  const reports = [];
   const views = [];
   const next = (list) => {
     const answer = list.length > 1 ? list.shift() : list[0];
@@ -41,8 +42,9 @@ function card({ watch = [], connect = [], visible = true } = {}) {
   };
   const controller = new PairingCardController(
     {
-      watch: (was) => {
+      watch: (was, report) => {
         calls.push(`watch ${was}`);
+        reports.push(report);
         return next(watch);
       },
       connect: () => {
@@ -85,6 +87,7 @@ function card({ watch = [], connect = [], visible = true } = {}) {
   return {
     controller,
     calls,
+    reports,
     views,
     settle,
     pass,
@@ -381,4 +384,64 @@ test("the card speaks the host's language, in English when it has none of its ow
     assert.match(copy.countdown, /\{s\}/);
     assert.equal(copy.steps.length, 3);
   }
+});
+
+// --- what the card says of itself ---------------------------------------------
+
+test("a read says how long the card was out of view, and says it once", async () => {
+  const live = (now) => code(1, T0 + 60_000, now);
+  const c = card({ watch: [live] });
+  c.controller.delivered(code(1, T0 + 60_000));
+  await c.settle();
+  assert.deepEqual(c.reports, [{ hiddenMs: 0, failed: 0 }]);
+
+  // The tab is left for forty seconds: nothing is read meanwhile.
+  c.show(false);
+  c.controller.wentAway();
+  await c.pass(40_000);
+  assert.equal(c.reports.length, 1);
+
+  c.show(true);
+  c.controller.cameBack();
+  await c.settle();
+  assert.deepEqual(c.reports.at(-1), { hiddenMs: 40_000, failed: 0 });
+  await c.pass(READ_EVERY_MS);
+  assert.deepEqual(c.reports.at(-1), { hiddenMs: 0, failed: 0 });
+});
+
+test("a card opened out of view counts that time too", async () => {
+  const c = card({
+    watch: [(now) => code(1, T0 + 60_000, now)],
+    visible: false,
+  });
+  c.controller.delivered(code(1, T0 + 60_000));
+  await c.pass(7_000);
+  assert.deepEqual(c.reports, []);
+  c.show(true);
+  c.controller.cameBack();
+  await c.settle();
+  assert.deepEqual(c.reports, [{ hiddenMs: 7_000, failed: 0 }]);
+});
+
+test("a read that failed keeps its report for the next, with the failures before it", async () => {
+  const live = (now) => code(1, T0 + 60_000, now);
+  const down = new Error("the host did not answer");
+  const c = card({ watch: [live, down, down, live] });
+  c.controller.delivered(code(1, T0 + 60_000));
+  await c.settle();
+  c.show(false);
+  c.controller.wentAway();
+  await c.pass(10_000);
+  c.show(true);
+  c.controller.cameBack();
+  await c.settle();
+  await c.pass(RETRY_AFTER_MS[0]);
+  await c.pass(RETRY_AFTER_MS[1]);
+  assert.deepEqual(c.reports.slice(1), [
+    { hiddenMs: 10_000, failed: 0 },
+    { hiddenMs: 10_000, failed: 1 },
+    { hiddenMs: 10_000, failed: 2 },
+  ]);
+  await c.pass(READ_EVERY_MS);
+  assert.deepEqual(c.reports.at(-1), { hiddenMs: 0, failed: 0 });
 });

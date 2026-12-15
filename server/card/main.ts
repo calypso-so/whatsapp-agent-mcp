@@ -48,6 +48,7 @@ host.onLocale = (locale) => view?.setLocale(locale);
 host.onTeardown = () => controller.stop();
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") controller.cameBack();
+  else controller.wentAway();
 });
 
 host.open().then(

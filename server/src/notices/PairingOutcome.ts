@@ -51,6 +51,14 @@ export type ToolOutcome =
       /** With a code: which code of the pairing it is, and what it had left. */
       readonly attempt?: number;
       readonly leftMs?: number;
+      /** What the card said of itself: time out of view, failed reads, the device. */
+      readonly card?: {
+        readonly hiddenMs?: number;
+        readonly failed?: number;
+        readonly screen?: number;
+        readonly touch?: boolean;
+        readonly platform?: string;
+      };
     }
   | {
       readonly kind: "connection";
