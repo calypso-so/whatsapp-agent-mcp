@@ -374,15 +374,18 @@ test("the card speaks the host's language, in English when it has none of its ow
   for (const copy of [en, es, pt]) {
     assert.deepEqual(Object.keys(copy), Object.keys(en));
     for (const [key, value] of Object.entries(copy)) {
-      const lines = Array.isArray(value) ? value : [value];
+      // A point is a title and a line under it.
+      const lines = (Array.isArray(value) ? value : [value]).flatMap((line) =>
+        typeof line === "string" ? [line] : Object.values(line),
+      );
       assert.equal(
         lines.every((line) => line.trim().length > 0),
         true,
         key,
       );
     }
-    assert.match(copy.countdown, /\{s\}/);
-    assert.equal(copy.steps.length, 3);
+    assert.equal(copy.trust.length, 3);
+    assert.equal(copy.values.length, 3);
   }
 });
 
@@ -444,4 +447,54 @@ test("a read that failed keeps its report for the next, with the failures before
   ]);
   await c.pass(READ_EVERY_MS);
   assert.deepEqual(c.reports.at(-1), { hiddenMs: 0, failed: 0 });
+});
+
+// --- the welcome ----------------------------------------------------------------
+
+test("a welcome is drawn as it is: one read behind it, nothing started, and one press shows the code", async () => {
+  const c = card({
+    watch: [result("stopped"), (now) => code(1, now + 57_000, now)],
+    connect: [(now) => code(1, now + 60_000, now)],
+  });
+  c.controller.delivered(result("welcome"));
+  assert.equal(c.last().kind, "welcome");
+  await c.settle();
+  // The read found no pairing, which is what a welcome expects: it stays.
+  assert.deepEqual(c.calls, ["watch nothing"]);
+  assert.equal(c.last().kind, "welcome");
+
+  // Nothing is read on a timer, however long it is left open.
+  await c.pass(WATCH_FOR_MS * 2);
+  c.controller.cameBack();
+  await c.settle();
+  assert.deepEqual(c.calls, ["watch nothing"]);
+  assert.equal(c.last().kind, "welcome");
+
+  // One press starts the pairing and shows the code.
+  c.controller.pressedStart();
+  assert.equal(c.last().kind, "loading");
+  await c.settle();
+  assert.deepEqual(c.calls, ["watch nothing", "connect"]);
+  assert.equal(c.last().kind, "code");
+  await c.pass(READ_EVERY_MS);
+  assert.equal(c.calls.at(-1), "watch pairing");
+});
+
+test("behind a welcome, a line found connected or mid-pairing is shown as it is; a read that fails leaves the welcome", async () => {
+  const linked = card({ watch: [result("connected")] });
+  linked.controller.delivered(result("welcome"));
+  await linked.settle();
+  assert.equal(linked.last().kind, "connected");
+
+  const running = card({ watch: [(now) => code(2, now + 15_000, now)] });
+  running.controller.delivered(result("welcome"));
+  await running.settle();
+  assert.equal(running.last().kind, "code");
+
+  const down = card({ watch: [new Error("the host did not answer")] });
+  down.controller.delivered(result("welcome"));
+  await down.settle();
+  await down.pass(60_000);
+  assert.equal(down.last().kind, "welcome");
+  assert.deepEqual(down.calls, ["watch nothing"]);
 });

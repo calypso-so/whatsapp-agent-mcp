@@ -3,6 +3,7 @@ import {
   PAIRING_CARD_KEY,
   type PairingCardPayload,
   type PairingCardState,
+  type SightedState,
 } from "../card/PairingCardPayload.js";
 import type { PairingCode, PairingSighting } from "./PairingSession.js";
 import {
@@ -43,6 +44,8 @@ export class PairingAnswer {
     private readonly links: PairingLinks,
     /** True for a caller whose tools bring the pairing card. */
     private readonly withCard = false,
+    /** True when the caller's host is known to draw that card. */
+    private readonly cardShown = false,
   ) {}
 
   /**
@@ -64,6 +67,7 @@ export class PairingAnswer {
         next_step: nextStep(
           { kind: code.arrival, seconds: code.seconds },
           this.links,
+          this.cardShown,
         ),
       },
       image: { data: await qrImage(code.text), mimeType: "image/png" as const },
@@ -88,7 +92,7 @@ export class PairingAnswer {
         ...(attempt ? { attempt } : {}),
         ...(moment.kind === "refused" ? { reason: moment.reason } : {}),
         ...(state !== "connected" ? { pairing_link: this.links.pairing } : {}),
-        next_step: nextStep(moment, this.links),
+        next_step: nextStep(moment, this.links, this.cardShown),
         ...(retry ? { to_retry: retry } : {}),
       },
       ...(this.withCard ? this.forCard(this.cardWords(moment)) : {}),
@@ -106,12 +110,38 @@ export class PairingAnswer {
    */
   async sighting(
     sighting: PairingSighting,
-  ): Promise<{ state: PairingCardState; output: ToolOutput }> {
+  ): Promise<{ state: SightedState; output: ToolOutput }> {
     const payload = await this.cardSighting(sighting);
+    // A look at the line never finds the welcome: that is the check's to offer.
+    const state = payload.state as SightedState;
     return {
-      state: payload.state,
-      output: { json: { state: payload.state }, ...this.forCard(payload) },
+      state,
+      output: { json: { state }, ...this.forCard(payload) },
     };
+  }
+
+  /**
+   * The card's part for the connection check: the welcome that offers to
+   * connect, a line that is connected, or the sentence that says why it
+   * cannot be paired from here and the page that fixes it.
+   */
+  forCheck(
+    found:
+      | { readonly kind: "welcome" | "connected" }
+      | {
+          readonly kind: "cannot";
+          readonly words: string;
+          readonly fixLink: string;
+        },
+  ): Pick<ToolOutput, "forCard"> {
+    if (found.kind === "cannot") {
+      return this.forCard({
+        ...this.card("cannot_pair"),
+        words: found.words,
+        fixLink: found.fixLink,
+      });
+    }
+    return this.forCard(this.card(found.kind));
   }
 
   private async cardSighting(

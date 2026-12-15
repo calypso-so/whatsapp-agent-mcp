@@ -11,7 +11,9 @@ It never sends a message to a customer, and it never moves, assigns or closes a 
 
 ## First steps
 
-1. Call `whatsapp-connection-status`. If the line is `connected` or `paused`, go on. Otherwise say its `next_step` as written; when a scan is the fix, offer to show the code here. See the `check-the-connection` skill.
+1. Call `whatsapp-connection-status`. If the line is `connected` or `paused`, go on to the next step.
+   - When the answer's `to_connect` says a card is shown with it, the card is the welcome: it says what WhatsApp Agent does and why it is safe, and its Connect WhatsApp button shows the code and confirms the link by itself. Say `next_step` once, as written, and stop there. Add no list of tools or of things to ask, no link and no question, and do not call `whatsapp-connect-line`. Go on when the user says they are connected, or asks for something.
+   - Otherwise say `next_step` as written; when a scan is the fix, offer to show the code here. See the `check-the-connection` skill.
 2. Call `whatsapp-overview`. It shows every board with its open, unanswered and unread chats, the Inbox and the longest wait.
 3. For the customers who are waiting, call `whatsapp-list-chats` with `state: "unanswered"`. See the `whos-waiting` skill.
 4. For one customer, find the chat with `whatsapp-find-chat`, then open it with `whatsapp-open-chat`. See the `find-a-customer` skill.
@@ -20,7 +22,7 @@ It never sends a message to a customer, and it never moves, assigns or closes a 
 ## The tools
 
 - `whatsapp-overview` (Boards at a glance): how the team's WhatsApp stands right now.
-- `whatsapp-connection-status` (WhatsApp connection): whether the line is connected, and whether a QR scan is the fix.
+- `whatsapp-connection-status` (WhatsApp connection): whether the line is connected, and whether a QR scan is the fix. Where cards are drawn, it brings the setup card with its Connect WhatsApp button.
 - `whatsapp-connect-line` (Connect WhatsApp): the QR code to scan, in a pairing card that renews it by itself where cards are drawn, and as an image and as text to draw where they are not, with the seconds it is good for and a link to the same code.
 - `whatsapp-list-boards` (List boards): the boards and their columns.
 - `whatsapp-list-chats` (List chats): open chats by board, column, state, owner or waiting time.

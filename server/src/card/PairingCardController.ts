@@ -33,6 +33,8 @@ export type Showing = "nothing" | "pairing" | "connecting";
 /** What the page draws. Times are on the server's clock (`PairingClock`). */
 export type CardView =
   | { readonly kind: "loading" }
+  /** Nothing is connected yet: what this is, why it is safe, and one button. */
+  | { readonly kind: "welcome" }
   | {
       readonly kind: "code";
       readonly svg: string;
@@ -144,7 +146,7 @@ export class PairingCardController {
     this.read();
   }
 
-  /** The person pressed "Start again". */
+  /** The person pressed "Connect WhatsApp" on the welcome, or "Start again". */
   pressedStart(): void {
     this.ended = false;
     this.restarts = 0;
@@ -177,6 +179,10 @@ export class PairingCardController {
     if (fresh) this.clock.sync(payload.serverNowMs);
     this.link = payload.link;
     switch (payload.state) {
+      case "welcome":
+        // Starts nothing and reads nothing by itself: the person presses.
+        this.draw({ kind: "welcome" });
+        return;
       case "connected":
         // A kept "connected" is confirmed by the read that follows it.
         if (fresh) this.end();
@@ -227,6 +233,11 @@ export class PairingCardController {
 
   /** A fresh read found no pairing running. */
   private ranOut(): void {
+    // Behind the welcome, that is what was expected: it stays as it is.
+    if (this.view.kind === "welcome") {
+      this.end();
+      return;
+    }
     const mayRestart =
       this.sawLiveCode &&
       this.restarts < RESTARTS_BY_ITSELF &&
@@ -272,7 +283,10 @@ export class PairingCardController {
     this.cancelTimer();
     if (!this.stillWatching()) {
       this.end();
-      this.draw({ kind: "stopped", why: "paused" });
+      // A welcome left open has nothing that stopped: it is still the welcome.
+      if (this.view.kind !== "welcome") {
+        this.draw({ kind: "stopped", why: "paused" });
+      }
       return;
     }
     // Out of view, nothing is read; `cameBack` picks it up.
@@ -301,6 +315,11 @@ export class PairingCardController {
 
   private failed(): void {
     if (this.ended) return;
+    // The read behind a welcome only confirms it; when it fails the welcome stands.
+    if (this.view.kind === "welcome") {
+      this.end();
+      return;
+    }
     this.failures += 1;
     if (this.failures >= FAILURES_BEFORE_STOPPING) {
       this.end();

@@ -1,9 +1,10 @@
 import type { McpCard } from "@calypsohq/elephant-mcp-server/kit";
 import type { WhatsAppAgentTool } from "../preset.js";
+import { ConnectionStatusTool } from "../tools/ConnectionStatusTool.js";
 import { ConnectLineTool } from "../tools/ConnectLineTool.js";
 import { WatchPairingTool } from "../tools/WatchPairingTool.js";
 import { PairingCard } from "./PairingCard.js";
-import { CONNECT_TOOL } from "./PairingCardPayload.js";
+import { CONNECT_TOOL, STATUS_TOOL } from "./PairingCardPayload.js";
 
 /** The env name that says which workspaces get the pairing card. */
 export const PAIRING_CARD_TEAMS_ENV = "WHATSAPP_PAIRING_CARD_TEAMS";
@@ -22,6 +23,7 @@ const EVERYONE = "*";
 export class PairingCardRollout {
   private readonly connect?: ConnectLineTool;
   private readonly watch?: WatchPairingTool;
+  private readonly status?: ConnectionStatusTool;
   private readonly earlier: readonly McpCard[] = [];
 
   private constructor(
@@ -35,6 +37,7 @@ export class PairingCardRollout {
       const built = card();
       this.connect = new ConnectLineTool(built);
       this.watch = new WatchPairingTool(built);
+      this.status = new ConnectionStatusTool(built);
       if (built instanceof PairingCard) this.earlier = built.earlier();
     }
   }
@@ -76,10 +79,17 @@ export class PairingCardRollout {
     team: string | undefined,
     offered: readonly WhatsAppAgentTool[],
   ): readonly WhatsAppAgentTool[] {
-    const { connect, watch } = this;
-    if (!connect || !watch || !this.enabledFor(team)) return offered;
+    const { connect, watch, status } = this;
+    if (!connect || !watch || !status || !this.enabledFor(team)) return offered;
+    // A caller who is not offered the connect tool keeps the plain check:
+    // a card whose button could connect nothing is no welcome.
+    if (!offered.some((tool) => tool.name === CONNECT_TOOL)) return offered;
     return offered.flatMap<WhatsAppAgentTool>((tool) =>
-      tool.name === CONNECT_TOOL ? [connect, watch] : [tool],
+      tool.name === CONNECT_TOOL
+        ? [connect, watch]
+        : tool.name === STATUS_TOOL
+          ? [status]
+          : [tool],
     );
   }
 }

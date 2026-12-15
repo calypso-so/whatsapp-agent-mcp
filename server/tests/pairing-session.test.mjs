@@ -89,6 +89,43 @@ test("a line with no pairing gets one, and a pairing given up on gets a new sock
   assert.equal(later.code.attempt, 3);
 });
 
+test("a start that answers with the last code of a run that ended hands out no dead code", async () => {
+  // What production saw: the line still carries code 4 of a run that ended
+  // a minute ago, and the runtime's answer to the start carries it too. The
+  // new run's first code shows a moment later.
+  const dead = code(4, 80_000);
+  const FRESH = "2@freshCODE789,abc345,first-of-the-new-run";
+  const line = ({ freshAfterStart }) => {
+    const asked = [];
+    let started = false;
+    return {
+      asked,
+      status: async () => {
+        asked.push("status");
+        return started && freshAfterStart ? code(1, 300, FRESH) : dead;
+      },
+      pair: async () => {
+        asked.push("pair");
+        started = true;
+        return dead;
+      },
+    };
+  };
+
+  const renewed = line({ freshAfterStart: true });
+  const progress = await new PairingSession(renewed).begin();
+  assert.equal(progress.kind, "code");
+  assert.equal(progress.code.text, FRESH);
+  assert.equal(progress.code.attempt, 1);
+  assert.ok(progress.code.seconds > 40, String(progress.code.seconds));
+  assert.equal(renewed.asked.filter((ask) => ask === "pair").length, 1);
+
+  // No new code in time: the line is on its way, and no code is shown.
+  const slow = line({ freshAfterStart: false });
+  const waiting = await new PairingSession(slow).begin();
+  assert.equal(waiting.kind, "connecting");
+});
+
 test("connected, connecting and too many codes are progress without a code", async () => {
   const connected = { status: "connected", connected: true };
   assert.equal(

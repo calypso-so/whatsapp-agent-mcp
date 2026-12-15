@@ -1,4 +1,5 @@
 import { type McpCard, McpTool } from "@calypsohq/elephant-mcp-server/kit";
+import { drawsTheCard } from "../card/CardHosts.js";
 import { CONNECT_TOOL } from "../card/PairingCardPayload.js";
 import { CONNECT } from "../groups.js";
 import { stateName, type ToolOutcome } from "../notices/PairingOutcome.js";
@@ -78,6 +79,7 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
     const answer = new PairingAnswer(
       ConnectLineTool.links(connection.workspaceId, context.clientName),
       Boolean(this.card),
+      Boolean(this.card) && drawsTheCard(context.clientName),
     );
     if (connection.connected) {
       note({ kind: "already_connected" });

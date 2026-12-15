@@ -13,8 +13,12 @@ export const PAIRING_CARD_KEY = "pairing";
 /** The tool the card reads the line with, and the one that starts a pairing. */
 export const WATCH_TOOL = "whatsapp-pairing-watch";
 export const CONNECT_TOOL = "whatsapp-connect-line";
+/** The tool that checks the connection: with the card, its answer draws the welcome. */
+export const STATUS_TOOL = "whatsapp-connection-status";
 
 export type PairingCardState =
+  /** No line is connected and one can be paired here: the card offers to. */
+  | "welcome"
   /** A code is out. `code` says which and until when. */
   | "pairing"
   /** A phone is mid-scan, or the socket is opening: no code to show. */
@@ -24,6 +28,9 @@ export type PairingCardState =
   | "stopped"
   /** Pairing is not possible from here; `words` says why and `fixLink` where to go. */
   | "cannot_pair";
+
+/** What the card's own read of the line can find. */
+export type SightedState = Exclude<PairingCardState, "welcome">;
 
 export type PairingCardCode = {
   /** The code, drawn: one `<svg>` document. The card shows it as a picture. */
@@ -49,6 +56,7 @@ export type PairingCardPayload = {
 };
 
 const STATES: ReadonlySet<string> = new Set([
+  "welcome",
   "pairing",
   "connecting",
   "connected",

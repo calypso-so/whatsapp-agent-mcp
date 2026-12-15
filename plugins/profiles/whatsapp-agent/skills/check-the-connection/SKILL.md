@@ -19,6 +19,7 @@ Call `whatsapp-connection-status` with no arguments. It reads and changes nothin
 - `as_of`: when the state was last reported. It is what the line last said, not a live probe.
 - `can_pair_by_qr` and `pairing_link`: the link is present only when a QR scan is the fix.
 - `next_step`: what to tell the user. It is absent when the line is connected.
+- `to_connect`: for you, not for the user: how a line is connected from here. It is present only when a QR scan is the fix.
 
 ## What each state means
 
@@ -32,6 +33,7 @@ Call `whatsapp-connection-status` with no arguments. It reads and changes nothin
 
 ## Show the code here, or give the link; never ask for a code
 
+- When the status answer's `to_connect` says a card is shown with it, the card's own Connect WhatsApp button starts the pairing, shows the code and confirms the link. Say `next_step` once, as written, and do not call `whatsapp-connect-line` unless the user asks in words to see the code.
 - When `can_pair_by_qr` is true and `whatsapp-connect-line` is available, call it when the user wants to connect. It returns the code as an image, `qr_valid_for_seconds` and `next_step`: show the image and say `next_step` as written. The `pairing_link` is the same code on a bigger screen; give it exactly as returned, never built or changed.
 - Where a pairing card is shown with the answer, the card draws the code, counts it down, renews it and confirms the link by itself. Say `next_step` once. Do not show the image or draw `qr_code` as well, and do not call `whatsapp-connect-line` again unless the user asks for it. When the card says the phone is connected, go on with what the user wanted.
 - The answer also carries `qr_code`, the text the image encodes. When the image is not shown to the user, draw `qr_code` as a QR code once and show that. `qr_code` is only for drawing: never write it out as text and never send it anywhere else. It stops working at `qr_expires_at`.

@@ -6,7 +6,11 @@ import { McpCard } from "@calypsohq/elephant-mcp-server/kit";
 import { consoleUrl } from "../WhatsAppConsole.js";
 
 /**
- * The pairing card: the page a host draws beside `whatsapp-connect-line`.
+ * The pairing card: the page a host draws beside `whatsapp-connect-line`
+ * and beside `whatsapp-connection-status`.
+ *
+ * From the connection check it opens on a welcome: what WhatsApp Agent does,
+ * why it is safe, and one button that starts the pairing.
  *
  * It shows the code, counts it down, swaps the next one in by itself and
  * turns green when the phone is linked. It reaches nothing by itself: every
@@ -27,7 +31,7 @@ import { consoleUrl } from "../WhatsAppConsole.js";
  * answering, with the page of today. When the page changes, the fingerprint
  * it had goes on this list.
  */
-const EARLIER_FINGERPRINTS = ["b70b1978f0ff"];
+const EARLIER_FINGERPRINTS = ["b70b1978f0ff", "89a9625640e8"];
 
 const address = (fingerprint: string) =>
   `ui://whatsapp/pairing-${fingerprint}.html`;
@@ -38,6 +42,8 @@ export class PairingCard extends McpCard {
     "Shows the WhatsApp pairing code, renews it by itself and confirms when the phone is linked.";
   readonly uri: string;
   readonly domain: string;
+  /** The card draws its own outline, so the host is asked to add none. */
+  override readonly prefersBorder = false;
 
   constructor(
     private readonly page: string = PairingCard.builtPage(),
@@ -85,5 +91,10 @@ class EarlierAddress extends McpCard {
 
   html(): string {
     return this.card.html();
+  }
+
+  /** As the card of today describes itself: the same limits and the same outline. */
+  override meta() {
+    return this.card.meta();
   }
 }

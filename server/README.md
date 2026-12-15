@@ -41,7 +41,7 @@ It listens on `http://localhost:8080/whatsapp/mcp` over Streamable HTTP. Sign-in
 
 ### The pairing card
 
-A host that supports MCP Apps (ChatGPT, Claude) can draw a card beside the connect tool's answer. The card shows the code, counts it down, puts the next one in its place by itself and turns green when the phone is linked, so the assistant does not have to be asked for each new code. It reads the line through one more tool, `whatsapp-pairing-watch`, which is for the card alone (hosts never offer it to the model) and only reads: it starts, renews and changes nothing. The card loads nothing from outside and calls nothing but this server's own tools, through the host.
+A host that supports MCP Apps (ChatGPT, Claude) can draw a card beside the answer of the connection check and of the connect tool. From the connection check it opens on a welcome: what WhatsApp Agent does, why it is safe to connect, and one Connect WhatsApp button. The card then shows the code, counts it down, puts the next one in its place by itself and turns green when the phone is linked, so the assistant does not have to be asked for each new code. It reads the line through one more tool, `whatsapp-pairing-watch`, which is for the card alone (hosts never offer it to the model) and only reads: it starts, renews and changes nothing. The card loads nothing from outside and calls nothing but this server's own tools, through the host.
 
 A caller offered the card still gets the full answer, so a host that draws no card loses nothing. The card is being rolled out workspace by workspace; a workspace without it is offered exactly the eleven tools above.
 

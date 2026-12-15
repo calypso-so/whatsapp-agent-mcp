@@ -100,10 +100,21 @@ export class PairingSession {
       }
       if (action.kind === "connected") return { kind: "connected", lineBefore };
 
-      const status =
+      let status =
         action.kind === "reuse"
           ? line
           : await this.door.pair(action.kind === "fresh");
+      // The runtime answers a start at once, and the line it describes may
+      // still carry the last code of a run that ended. A code past its time
+      // is never handed out: the new run's first code is waited for, and
+      // when none comes in time the answer is that the line is on its way.
+      if (action.kind !== "reuse" && PairingSession.lapsed(status)) {
+        status = await new NextCode(() => this.door.status()).after(status);
+        if (isConnected(status)) return { kind: "connected", lineBefore };
+        if (PairingSession.lapsed(status)) {
+          return { kind: "connecting", lineBefore };
+        }
+      }
       if (isConnected(status)) return { kind: "connected", lineBefore };
 
       const text = codeText(status);
@@ -150,6 +161,14 @@ export class PairingSession {
       if (error instanceof PairingRefused) return PairingSession.refusal(error);
       throw error;
     }
+  }
+
+  /** The status carries a code, and that code's time is up. */
+  private static lapsed(status: LineStatus): boolean {
+    const expiresAtMs = codeExpiresAt(status);
+    return (
+      Boolean(codeText(status)) && expiresAtMs > 0 && expiresAtMs <= Date.now()
+    );
   }
 
   private static code(

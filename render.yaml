@@ -23,6 +23,13 @@ services:
       # "off" or unset, only the handshake protocol is answered.
       - key: WHATSAPP_NEW_PROTOCOL
         value: "on"
+      # The hosts told to use the setup card's Connect WhatsApp button, comma
+      # separated. A host is named only once it has been seen drawing the
+      # welcome beside the connection check: until its copy of the tool list
+      # is renewed it draws nothing there. Empty, every caller gets the words
+      # that need no card.
+      - key: WHATSAPP_SETUP_CARD_HOSTS
+        value: ""
       # The same 32-byte key Calypso's authorization server seals grants with.
       # Unset, sign-in is off and only Calypso project keys are accepted.
       - key: WHATSAPP_TOKEN_ENC_KEY

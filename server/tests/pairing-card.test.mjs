@@ -5,9 +5,11 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { PairingCard } from "../dist/card/PairingCard.js";
 import { readPairingCardPayload } from "../dist/card/PairingCardPayload.js";
 import { PairingCardRollout } from "../dist/card/PairingCardRollout.js";
+import { TO_CONNECT, TO_CONNECT_BY_CARD } from "../dist/connectionStep.js";
 import { ToolCallLine } from "../dist/notices/ToolCallLine.js";
 import { summarizeWhatsAppArgs } from "../dist/notices/WhatsAppUsageSummary.js";
 import { WHATSAPP_AGENT } from "../dist/preset.js";
+import { WITH_THE_SETUP_CARD } from "../dist/tools/ConnectionStatusTool.js";
 import { WITH_THE_CARD } from "../dist/tools/ConnectLineTool.js";
 import { createWhatsAppMcpServer } from "../dist/WhatsAppMcpServer.js";
 
@@ -51,6 +53,8 @@ let calls;
 let realFetch;
 
 beforeEach(() => {
+  // The host these tests call as has been seen drawing the welcome.
+  process.env.WHATSAPP_SETUP_CARD_HOSTS = "Claude, ChatGPT";
   connection = {
     workspace_id: "team-1",
     state: "not_connected",
@@ -79,6 +83,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  delete process.env.WHATSAPP_SETUP_CARD_HOSTS;
   globalThis.fetch = realFetch;
 });
 
@@ -87,6 +92,7 @@ async function connect({
   card = rollout,
   withPairing = true,
   heard,
+  clientName = "ChatGPT",
 } = {}) {
   const server = createWhatsAppMcpServer({
     preset: WHATSAPP_AGENT,
@@ -97,7 +103,7 @@ async function connect({
     packageInfo: { name: "whatsapp-agent-test", version: "0.0.0-test" },
     principal: "grant:g1",
     scopes: ["whatsapp:read", "whatsapp:connect"],
-    grant: { id: "g1", team, clientName: "ChatGPT" },
+    grant: { id: "g1", team, clientName },
     ...(withPairing
       ? {
           pairing: {
@@ -192,10 +198,10 @@ test("a workspace on the list is offered the connect tool with its card, and the
   const [page] = read.contents;
   assert.equal(page.mimeType, CARD_MIME);
   assert.deepEqual(page._meta.ui, {
-    // The card reaches nothing by itself.
+    // The card reaches nothing by itself, and draws its own outline.
     csp: { connectDomains: [], resourceDomains: [] },
     domain: "https://whatsapp.calypso.so",
-    prefersBorder: true,
+    prefersBorder: false,
   });
   assert.match(page.text, /^<!doctype html>/);
   await client.close();
@@ -423,27 +429,147 @@ test("a caller with no token of their own is told so by the card too", async () 
   await client.close();
 });
 
+// --- the welcome: the connection check brings the card ---------------------------
+
+const check = (client) =>
+  client.callTool({ name: "whatsapp-connection-status", arguments: {} });
+
+test("the connection check brings the card: the welcome, the connected line, or why not from here", async () => {
+  const client = await connect();
+  const tools = await listed(client);
+  const checkTool = tools["whatsapp-connection-status"];
+  // The same card as the connect tool's, and still a tool that only reads.
+  assert.deepEqual(checkTool._meta, {
+    ui: { resourceUri: tools["whatsapp-connect-line"]._meta.ui.resourceUri },
+  });
+  assert.equal(checkTool.description.endsWith(WITH_THE_SETUP_CARD), true);
+  assert.equal(checkTool.annotations.readOnlyHint, true);
+
+  // Nothing is connected and a scan is the fix: the welcome, which starts nothing.
+  let result = await check(client);
+  assert.equal(readPairingCardPayload(result).state, "welcome");
+  assert.equal(
+    textOf(result).next_step,
+    "Tap Connect WhatsApp in the card when your phone is in your hand.",
+  );
+  assert.equal(textOf(result).to_connect, TO_CONNECT_BY_CARD);
+  assert.deepEqual(runtimeCalls(), []);
+
+  // A line that dropped says so, and points at the same button.
+  connection = { ...connection, state: "disconnected" };
+  result = await check(client);
+  assert.equal(readPairingCardPayload(result).state, "welcome");
+  assert.match(
+    textOf(result).next_step,
+    /^The line dropped.* Tap Connect WhatsApp in the card/,
+  );
+
+  connection = { ...connection, state: "connected", connected: true };
+  result = await check(client);
+  assert.equal(readPairingCardPayload(result).state, "connected");
+  assert.equal(textOf(result).next_step, undefined);
+  assert.equal(textOf(result).to_connect, undefined);
+
+  // A line that is not paired by a scan: the card says what the model says.
+  connection = {
+    ...connection,
+    state: "setup_pending",
+    connected: false,
+    can_pair_by_qr: false,
+  };
+  result = await check(client);
+  const card = readPairingCardPayload(result);
+  assert.equal(card.state, "cannot_pair");
+  assert.equal(card.words, textOf(result).next_step);
+  assert.match(card.fixLink, /^https:\/\/whatsapp\.calypso\.so\/channels/);
+  await client.close();
+});
+
+test("a caller whose button could connect nothing gets no welcome, and one without the card gets the check as it was", async () => {
+  // No token of their own: the card says why, and the words send them to the page.
+  const keyed = await connect({ withPairing: false });
+  const told = await check(keyed);
+  assert.equal(readPairingCardPayload(told).state, "cannot_pair");
+  assert.doesNotMatch(textOf(told).next_step, /in the card/);
+  await keyed.close();
+
+  for (const card of [false, undefined]) {
+    const plain = await connect(card === false ? { card } : { team: "team-2" });
+    const tools = await listed(plain);
+    assert.equal(tools["whatsapp-connection-status"]._meta, undefined);
+    assert.doesNotMatch(
+      tools["whatsapp-connection-status"].description,
+      /card/,
+    );
+    const result = await check(plain);
+    assert.equal(result._meta, undefined);
+    assert.match(textOf(result).next_step, /Ask me to connect it/);
+    assert.equal(textOf(result).to_connect, TO_CONNECT);
+    await plain.close();
+  }
+});
+
+test("until a host is named as drawing the welcome, it carries the card and is told nothing of its button", async () => {
+  delete process.env.WHATSAPP_SETUP_CARD_HOSTS;
+  const client = await connect();
+  const result = await check(client);
+  // The card's part travels all the same, for the day the host draws it.
+  assert.equal(readPairingCardPayload(result).state, "welcome");
+  assert.match(textOf(result).next_step, /Ask me to connect it/);
+  assert.equal(textOf(result).to_connect, TO_CONNECT);
+  await client.close();
+});
+
+test("only a host seen drawing the card is told to look at it", async () => {
+  const beside =
+    "Scan the code in the card with the phone that has your WhatsApp. It renews by itself, and the card turns green when you're connected.";
+  const chatgpt = await connect();
+  assert.equal(textOf(await start(chatgpt)).next_step, beside);
+  proxy.status = { status: "connecting" };
+  proxy.pair = { status: "connecting" };
+  assert.match(textOf(await start(chatgpt)).next_step, /The card turns green/);
+  await chatgpt.close();
+
+  // Any other host carries the card's part all the same, and is told what
+  // works without a card: the seconds, and how to ask for another code.
+  proxy = { status: { status: "idle" }, pair: liveCode(1, 1_000) };
+  const other = await connect({ clientName: "Another host" });
+  const started = await start(other);
+  assert.equal(readPairingCardPayload(started).state, "pairing");
+  assert.match(textOf(started).next_step, /just say "new code"/);
+  const checked = await check(other);
+  assert.equal(readPairingCardPayload(checked).state, "welcome");
+  assert.doesNotMatch(textOf(checked).next_step ?? "", /in the card/);
+  assert.equal(textOf(checked).to_connect, TO_CONNECT);
+  await other.close();
+});
+
 // --- a host that still holds the address of the page before -------------------
 
 test("the address the page had before still answers, with the page of today", async () => {
-  // The address production gave out until the card began to report on itself.
-  const before = "ui://whatsapp/pairing-b70b1978f0ff.html";
+  // The addresses production has given out: until the card began to report
+  // on itself, and until it opened on the welcome.
+  const earlier = [
+    "ui://whatsapp/pairing-b70b1978f0ff.html",
+    "ui://whatsapp/pairing-89a9625640e8.html",
+  ];
   const client = await connect();
   const { tools } = await client.listTools();
   const uri = tools.find((tool) => tool.name === "whatsapp-connect-line")._meta
     .ui.resourceUri;
-  assert.notEqual(uri, before);
-
   const [today] = (await client.readResource({ uri })).contents;
-  const [kept] = (await client.readResource({ uri: before })).contents;
-  assert.deepEqual(kept, { ...today, uri: before });
+  for (const before of earlier) {
+    assert.notEqual(uri, before);
+    const [kept] = (await client.readResource({ uri: before })).contents;
+    assert.deepEqual(kept, { ...today, uri: before });
+  }
   // The tools name only today's address.
-  assert.doesNotMatch(JSON.stringify(tools), /b70b1978f0ff/);
+  assert.doesNotMatch(JSON.stringify(tools), /b70b1978f0ff|89a9625640e8/);
   await client.close();
 
-  // A caller who is not offered the card finds no page at either address.
+  // A caller who is not offered the card finds no page at any address.
   const without = await connect({ card: false });
-  for (const address of [uri, before]) {
+  for (const address of [uri, ...earlier]) {
     await assert.rejects(without.readResource({ uri: address }));
   }
   await without.close();

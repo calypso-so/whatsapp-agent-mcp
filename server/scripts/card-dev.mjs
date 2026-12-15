@@ -23,6 +23,8 @@ import { createWhatsAppMcpServer } from "../dist/WhatsAppMcpServer.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 8767);
+// The stand-in host draws the welcome, so it is told to use the card's button.
+process.env.WHATSAPP_SETUP_CARD_HOSTS = "ChatGPT";
 const TEAM = "dev-team";
 
 /** The made-up runtime: one line, codes of 60 s then 20 s, six in all. */
@@ -113,7 +115,8 @@ class DevEndpoint extends StatelessMcpEndpoint {
       packageInfo: { name: "whatsapp-agent-dev", version: "dev" },
       principal: "grant:dev",
       scopes: ["whatsapp:read", "whatsapp:connect"],
-      grant: { id: "dev", team: TEAM, clientName: "Stand-in host" },
+      // Named as the host whose words are being tried: one seen drawing the card.
+      grant: { id: "dev", team: TEAM, clientName: "ChatGPT" },
       pairing: {
         consoleOrigin: "https://console.dev.invalid",
         teamId: TEAM,

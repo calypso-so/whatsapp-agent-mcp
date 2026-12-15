@@ -198,8 +198,38 @@ export type PairingLinks = {
 
 const SCAN = "open WhatsApp → Linked devices → Link a device";
 
-/** The words for each moment, said as written. One link at most, and always the way to a bigger screen. */
-export function nextStep(moment: PairingMoment, links: PairingLinks): string {
+/**
+ * The words for a host that draws the pairing card, for the moments the card
+ * shows by itself. The card draws the code, renews it and turns green, so
+ * the words must stay true while it does: no seconds, no "ask me again".
+ */
+function besideTheCard(moment: PairingMoment): string | undefined {
+  switch (moment.kind) {
+    case "first":
+    case "renewed":
+    case "restarted":
+      return "Scan the code in the card with the phone that has your WhatsApp. It renews by itself, and the card turns green when you're connected.";
+    case "connecting":
+      return "Your phone is connecting. The card turns green in a few seconds.";
+    case "too_many":
+      return "The codes ran out before a scan. Press Start again in the card when your phone is ready.";
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * The words for each moment, said as written. One link at most, and always
+ * the way to a bigger screen. `cardShown` is true only for a host known to
+ * draw the pairing card.
+ */
+export function nextStep(
+  moment: PairingMoment,
+  links: PairingLinks,
+  cardShown = false,
+): string {
+  const beside = cardShown ? besideTheCard(moment) : undefined;
+  if (beside) return beside;
   switch (moment.kind) {
     case "first":
       return `Scan this with the phone that has your WhatsApp: ${SCAN}. This code works for about ${moment.seconds} seconds. If it fades before you scan, just say "new code" and I'll show another. Prefer a bigger screen? Open ${links.pairing}.`;

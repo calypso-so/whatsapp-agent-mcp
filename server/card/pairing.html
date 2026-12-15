@@ -12,11 +12,15 @@
     --card-fg: var(--color-text-primary, #18181b);
     --card-muted: var(--color-text-secondary, #5f6368);
     --card-border: var(--color-border-primary, #e4e4e7);
+    --card-outline: #c9c9cf;
     --card-accent: #1daa61;
-    --card-accent-ink: #ffffff;
+    --card-safe: #15803d;
     --card-done-bg: #e7f8ee;
     --card-done-fg: #0b6b3a;
-    --card-radius: var(--border-radius-lg, 14px);
+    --tint-wait-bg: #fdf1d6; --tint-wait-fg: #8a5a00;
+    --tint-read-bg: #e3eefc; --tint-read-fg: #1d5fae;
+    --tint-team-bg: #eeeafc; --tint-team-fg: #5b45b0;
+    --card-radius: var(--border-radius-lg, 16px);
     font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color-scheme: light;
   }
@@ -26,89 +30,150 @@
     --card-fg: var(--color-text-primary, #f4f4f5);
     --card-muted: var(--color-text-secondary, #a1a1aa);
     --card-border: var(--color-border-primary, #3f3f46);
+    --card-outline: #55555d;
     --card-accent: #21c063;
-    --card-accent-ink: #06240f;
+    --card-safe: #4ade80;
     --card-done-bg: #12321f;
     --card-done-fg: #8be0ae;
+    --tint-wait-bg: #3a2d0c; --tint-wait-fg: #f5c451;
+    --tint-read-bg: #12283f; --tint-read-fg: #8ab8f0;
+    --tint-team-bg: #261f45; --tint-team-fg: #b8a8f5;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--card-bg); color: var(--card-fg); -webkit-font-smoothing: antialiased; }
-  .card { padding: 16px; display: grid; gap: 14px; }
-  .top { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
-  .top img { width: 26px; height: 26px; border-radius: 7px; }
-  .body { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
-  @media (max-width: 460px) { .body { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
-  /* A QR code is read against white, whatever the theme. */
-  .qr { width: 196px; height: 196px; background: #ffffff; border-radius: var(--card-radius); padding: 8px; border: 1px solid var(--card-border); }
+  html, body { margin: 0; background: transparent; color: var(--card-fg); -webkit-font-smoothing: antialiased; }
+  /* The card draws its own outline: the host is asked to add none. */
+  .card { display: flex; flex-wrap: wrap; background: var(--card-bg); border: 1px solid var(--card-outline); border-radius: var(--card-radius); overflow: hidden; }
+  h1, h2, p { margin: 0; }
+  p { color: var(--card-muted); font-size: 13px; line-height: 1.45; }
+
+  /* One side says what this is and why it is safe. It never changes. */
+  .about { flex: 1 1 250px; background: var(--card-surface); padding: 22px 24px 24px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; font-size: 14px; font-weight: 600; }
+  .brand img { width: 40px; height: 40px; border-radius: 10px; image-rendering: pixelated; background: var(--card-bg); border: 1px solid var(--card-border); }
+  .about h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 8px; }
+  .about .tagline { font-size: 14px; line-height: 1.5; margin-bottom: 22px; }
+  .push { flex: 1; }
+  .point { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; }
+  .point svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--card-safe); }
+  .point b { display: block; font-size: 13px; font-weight: 600; line-height: 1.35; }
+
+  /* The other side is where things happen. */
+  .stage { flex: 1 1 280px; padding: 22px 22px 20px; min-height: 380px; display: flex; flex-direction: column; border-left: 1px solid var(--card-border); }
+  .view { flex: 1; display: flex; flex-direction: column; }
+  .centre { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .stage h2 { font-size: 16px; line-height: 1.3; font-weight: 600; text-align: center; margin-bottom: 4px; }
+  .stage h2 + p { text-align: center; }
+  .value { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--card-border); }
+  .value:first-child { padding-top: 0; }
+  .value .icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .value .icon svg { width: 18px; height: 18px; }
+  .value b { display: block; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--card-fg); }
+  .wait { background: var(--tint-wait-bg); color: var(--tint-wait-fg); }
+  .read { background: var(--tint-read-bg); color: var(--tint-read-fg); }
+  .team { background: var(--tint-team-bg); color: var(--tint-team-fg); }
+  .caption { font-size: 12px; text-align: center; margin-top: 10px; }
+
+  button { font: inherit; font-size: 15px; width: 100%; min-height: 44px; border-radius: 10px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--card-outline); background: transparent; color: var(--card-fg); display: flex; align-items: center; justify-content: center; gap: 8px; }
+  button + button { margin-top: 8px; }
+  button svg { width: 18px; height: 18px; }
+  button:focus-visible { outline: 2px solid var(--card-accent); outline-offset: 2px; }
+  button.primary { background: var(--card-fg); border-color: var(--card-fg); color: var(--card-bg); font-weight: 600; }
+
+  /* A QR code is read against white, whatever the theme. Its outline is the countdown. */
+  .qr { position: relative; width: 204px; height: 204px; background: #ffffff; border-radius: 20px; padding: 12px; }
   .qr img { width: 100%; height: 100%; display: block; transition: opacity .25s ease; }
   .qr.late img { opacity: .12; }
-  .bar { height: 4px; border-radius: 999px; background: var(--card-border); overflow: hidden; margin-top: 10px; }
-  .bar i { display: block; height: 100%; width: 100%; background: var(--card-accent); transform-origin: left; transition: transform .5s linear; }
-  h1 { font-size: 17px; line-height: 1.3; margin: 0 0 6px; font-weight: 600; }
-  p { margin: 0; color: var(--card-muted); font-size: 14px; line-height: 1.45; }
-  ol { margin: 8px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
-  @media (max-width: 460px) { ol { text-align: left; display: inline-block; } }
-  .small { font-size: 12.5px; margin-top: 8px; min-height: 2.9em; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  @media (max-width: 460px) { .row { justify-content: center; } }
-  button { font: inherit; font-size: 14px; border-radius: 999px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--card-border); background: var(--card-surface); color: var(--card-fg); }
-  button:focus-visible { outline: 2px solid var(--card-accent); outline-offset: 2px; }
-  button.primary { background: var(--card-accent); border-color: var(--card-accent); color: var(--card-accent-ink); font-weight: 600; }
-  .done { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--card-radius); background: var(--card-done-bg); color: var(--card-done-fg); }
-  .done svg { flex: none; }
-  .done p { color: inherit; opacity: .85; }
-  .link { font-size: 12.5px; color: var(--card-muted); word-break: break-all; margin-top: 8px; }
+  .qr svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .qr .track { stroke: #e4e4e7; }
+  .qr .left { stroke: #25d366; transition: stroke-dashoffset .5s linear; }
+  .tick { width: 76px; height: 76px; border-radius: 50%; background: var(--card-done-bg); color: var(--card-done-fg); display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+  .tick svg { width: 28px; height: 28px; }
+  .link { font-size: 12px; word-break: break-all; margin-top: 8px; text-align: center; }
+
+  /* Without the welcome side: a check of a line that is connected, or that is not paired from here. */
+  .card.alone .about { display: none; }
+  .card.alone .stage { border-left: 0; min-height: 0; }
+  @media (max-width: 560px) {
+    .stage { border-left: 0; border-top: 1px solid var(--card-border); }
+    .card.alone .stage { border-top: 0; }
+  }
   /* Last, so it wins over the layouts above. */
-  [hidden] { display: none; }
-  @media (prefers-reduced-motion: reduce) { .qr img, .bar i { transition: none; } }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { .qr img, .qr .left { transition: none; } }
 </style>
 </head>
 <body>
-<div class="card">
-  <div class="top"><img src="__CARD_LOGO__" alt="" /><span id="product"></span></div>
-
-  <div id="loading" role="status"><p id="loadingText"></p></div>
-
-  <div id="code" class="body" hidden>
-    <div>
-      <div class="qr" id="qr"><img id="qrImage" alt="" /></div>
-      <div class="bar" aria-hidden="true"><i id="bar"></i></div>
-    </div>
-    <div>
-      <h1 id="scanTitle">Scan with the phone that has your WhatsApp</h1>
-      <ol id="steps"></ol>
-      <p class="small" id="countdown" aria-live="off"></p>
-      <div class="row"><button id="bigger" type="button"></button></div>
-    </div>
+<div class="card alone" id="card">
+  <div class="about">
+    <div class="brand"><img src="__CARD_LOGO__" alt="" /><span id="product"></span></div>
+    <h1 id="headline">Never leave a customer waiting.</h1>
+    <p class="tagline" id="tagline"></p>
+    <div class="push"></div>
+    <div class="point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><div><b id="trust0"></b><p id="trust0Text"></p></div></div>
+    <div class="point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><div><b id="trust1"></b><p id="trust1Text"></p></div></div>
+    <div class="point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10c-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2l4-4"/></svg><div><b id="trust2"></b><p id="trust2Text"></p></div></div>
   </div>
 
-  <div id="connecting" role="status" hidden><p id="connectingText"></p></div>
-
-  <div id="connected" role="status" hidden>
-    <div class="done">
-      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor" opacity=".15"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div><b id="connectedTitle"></b><p id="connectedText"></p></div>
+  <div class="stage">
+    <div class="view" id="welcome" hidden>
+      <div class="value"><div class="icon wait"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div><b id="value0"></b><p id="value0Text"></p></div></div>
+      <div class="value"><div class="icon read"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg></div><div><b id="value1"></b><p id="value1Text"></p></div></div>
+      <div class="value"><div class="icon team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6"/><path d="M18.5 14.5a6.5 6.5 0 0 1 3 5.5"/></svg></div><div><b id="value2"></b><p id="value2Text"></p></div></div>
+      <div class="push" style="min-height: 18px;"></div>
+      <button class="primary" id="connect" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9l-5.05.9"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/></svg><span id="connectText"></span></button>
+      <p class="caption" id="ready"></p>
     </div>
-    <div class="row"><button class="primary" id="waiting" type="button"></button></div>
-  </div>
 
-  <div id="stopped" role="status" hidden>
-    <h1 id="stoppedTitle">The codes ran out before a scan.</h1>
-    <p id="stoppedText"></p>
-    <div class="row">
+    <div class="view" id="loading" role="status"><div class="centre"><p id="loadingText"></p></div></div>
+
+    <div class="view" id="code" hidden>
+      <h2 id="scanTitle">Scan with your phone</h2>
+      <p id="scanPath"></p>
+      <div class="centre">
+        <div class="qr" id="qr">
+          <svg viewBox="0 0 204 204" fill="none" stroke-width="3" aria-hidden="true"><rect class="track" x="1.5" y="1.5" width="201" height="201" rx="18.5"/><rect class="left" id="left" x="1.5" y="1.5" width="201" height="201" rx="18.5" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg>
+          <img id="qrImage" alt="" />
+        </div>
+        <p class="caption" id="countdown" aria-live="off"></p>
+      </div>
+      <button id="bigger" type="button"></button>
+    </div>
+
+    <div class="view" id="connecting" role="status" hidden><div class="centre"><p id="connectingText"></p></div></div>
+
+    <div class="view" id="connected" role="status" hidden>
+      <div class="centre">
+        <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <h2 id="connectedTitle">WhatsApp connected</h2>
+        <p id="connectedText"></p>
+      </div>
+      <div class="push" style="min-height: 18px;"></div>
+      <button class="primary" id="waiting" type="button"></button>
+      <button id="ask" type="button"></button>
+    </div>
+
+    <div class="view" id="stopped" role="status" hidden>
+      <div class="centre">
+        <h2 id="stoppedTitle">The codes ran out before a scan.</h2>
+        <p id="stoppedText"></p>
+      </div>
+      <div class="push" style="min-height: 18px;"></div>
       <button class="primary" id="start" type="button"></button>
       <button id="stoppedBigger" type="button"></button>
     </div>
-  </div>
 
-  <div id="cannot" role="status" hidden>
-    <h1 id="cannotTitle">This WhatsApp can't be connected from here.</h1>
-    <p id="cannotText"></p>
-    <div class="row"><button class="primary" id="fix" type="button"></button></div>
-  </div>
+    <div class="view" id="cannot" role="status" hidden>
+      <div class="centre">
+        <h2 id="cannotTitle">This WhatsApp can't be connected from here.</h2>
+        <p id="cannotText"></p>
+      </div>
+      <div class="push" style="min-height: 18px;"></div>
+      <button class="primary" id="fix" type="button"></button>
+    </div>
 
-  <p class="link" id="linkShown" hidden></p>
+    <p class="link" id="linkShown" hidden></p>
+  </div>
 </div>
 <script>__CARD_SCRIPT__</script>
 </body>
