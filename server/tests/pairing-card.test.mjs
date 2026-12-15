@@ -425,55 +425,94 @@ test("a caller with no token of their own is told so by the card too", async () 
 
 // --- what the operator hears ----------------------------------------------------
 
-test("the card's routine reads are neither logged nor posted; an ending is, once, and a failure is", async () => {
+test("every read of the card is logged; only an ending is posted, once, and a failure is", async () => {
   const heard = { lines: [], posts: [] };
   const client = await connect({ heard });
+  // The lines that are not a routine read: the endings, and the failures.
+  const told = () => heard.lines.filter((line) => line.outcome !== "card_read");
 
-  // A code on screen, a code found: nothing to tell.
+  // A code on screen, a code found: logged, with the code it found, and
+  // posted nowhere.
   proxy.status = liveCode(1, 5_000);
   await watch(client, "pairing");
   await watch(client, "nothing");
+  proxy.status = liveCode(3, 4_000);
+  await watch(client, "pairing");
   proxy.status = { status: "connecting" };
   await watch(client, "pairing");
-  assert.deepEqual(heard, { lines: [], posts: [] });
+  assert.deepEqual(heard.posts, []);
+  assert.deepEqual(
+    heard.lines.map(({ left_ms, ...line }) => line),
+    [
+      { saw: "pairing", was: "pairing", attempt: 1 },
+      { saw: "pairing", was: "nothing", attempt: 1 },
+      { saw: "pairing", was: "pairing", attempt: 3 },
+      { saw: "connecting", was: "pairing" },
+    ].map((read) => ({
+      evt: "tool",
+      tool: "whatsapp-pairing-watch",
+      team: "team-1",
+      client: "ChatGPT",
+      outcome: "card_read",
+      ...read,
+    })),
+  );
+  // What the code had left when it was read: 55 s of 60, then 16 s of 20.
+  const [first, , third, connecting] = heard.lines.map((line) => line.left_ms);
+  assert.ok(first > 50_000 && first <= 55_000, String(first));
+  assert.ok(third > 11_000 && third <= 16_000, String(third));
+  assert.equal(connecting, undefined);
+  // The line carries the code's place and time, never the code.
+  assert.doesNotMatch(JSON.stringify(heard.lines), /secret-pairing-text|2@/);
 
   // The phone linked while the card had a pairing on screen.
   proxy.status = { status: "connected", connected: true };
   await watch(client, "connecting");
-  assert.deepEqual(heard.lines, [
+  assert.deepEqual(told(), [
     {
       evt: "tool",
       tool: "whatsapp-pairing-watch",
       team: "team-1",
       client: "ChatGPT",
       outcome: "card_connected",
+      was: "connecting",
     },
   ]);
   assert.equal(heard.posts[0].headline, "Connected · seen by the card");
 
-  // The same ending found by a card opened again later is not news.
+  // The same ending found by a card opened again later is not news: a read
+  // like any other.
   await watch(client, "nothing");
   await watch(client);
-  assert.equal(heard.lines.length, 1);
+  assert.equal(told().length, 1);
+  assert.equal(heard.posts.length, 1);
+  assert.deepEqual(
+    heard.lines.slice(-2).map(({ outcome, saw, was }) => [outcome, saw, was]),
+    [
+      ["card_read", "connected", "nothing"],
+      ["card_read", "connected", undefined],
+    ],
+  );
 
   // The codes ran out in front of the person.
   proxy.status = { status: "pairing", last_error: "QR refs attempts ended" };
   await watch(client, "pairing");
-  assert.equal(heard.lines[1].outcome, "card_stopped");
+  assert.equal(told()[1].outcome, "card_stopped");
   assert.match(heard.posts[1].headline, /Codes ran out, none scanned/);
   await watch(client, "nothing");
-  assert.equal(heard.lines.length, 2);
+  assert.equal(told().length, 2);
+  assert.equal(heard.posts.length, 2);
 
   // A read that failed is always told.
   proxy.status = "throw";
   await watch(client, "pairing");
-  assert.equal(heard.lines[2].outcome, "error");
-  assert.equal(heard.lines.length, 3);
+  assert.equal(told()[2].outcome, "error");
+  assert.equal(told().length, 3);
 
   // The connect tool is told as before, card or no card.
   proxy.status = liveCode(1, 5_000);
   await start(client);
-  assert.equal(heard.lines[3].outcome, "code_shown");
+  assert.equal(told()[3].outcome, "code_shown");
   await client.close();
 });
 

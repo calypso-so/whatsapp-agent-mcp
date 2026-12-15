@@ -48,6 +48,9 @@ export type ToolOutcome =
         | "cannot_pair";
       /** What the card said it was showing before the read. */
       readonly was?: "nothing" | "pairing" | "connecting";
+      /** With a code: which code of the pairing it is, and what it had left. */
+      readonly attempt?: number;
+      readonly leftMs?: number;
     }
   | {
       readonly kind: "connection";
@@ -104,13 +107,16 @@ const CODES: Record<CodeShown, string> = {
 };
 
 /**
- * Whether a call is worth telling anyone about.
+ * Whether a call is worth posting to the operator channel.
  *
  * The pairing card reads the line every few seconds, and nearly every read
  * finds what the last one found. Only an ending is news, and only once: the
  * phone linked, or the codes ran out, while the card had a pairing on
  * screen. A card opened again later finds the same ending with nothing on
  * screen, and that is not news. Every other tool's call always is.
+ *
+ * The server's own log takes every read all the same (`ToolCallLine`): the
+ * gaps between a card's reads are how a card that stopped reading is found.
  */
 export function isNews(outcome: ToolOutcome | null): boolean {
   if (outcome?.kind !== "watched") return true;

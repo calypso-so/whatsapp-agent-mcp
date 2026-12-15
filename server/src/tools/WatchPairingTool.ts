@@ -75,10 +75,19 @@ export class WatchPairingTool extends McpTool<
       note({ kind: "watched", state: "cannot_pair", was: args.was });
       return answer.words({ kind: "no_token" });
     }
-    const { state, output } = await answer.sighting(
-      await new PairingSession(context.pairing).watch(),
-    );
-    note({ kind: "watched", state, was: args.was });
+    const sighting = await new PairingSession(context.pairing).watch();
+    const { state, output } = await answer.sighting(sighting);
+    note({
+      kind: "watched",
+      state,
+      was: args.was,
+      ...(sighting.kind === "code"
+        ? {
+            attempt: sighting.code.attempt,
+            leftMs: Math.max(0, sighting.code.expiresAtMs - Date.now()),
+          }
+        : {}),
+    });
     return output;
   }
 }

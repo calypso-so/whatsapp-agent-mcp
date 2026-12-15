@@ -99,10 +99,8 @@ export function createWhatsAppMcpServer(
         ((report) => {
           // What a connection tool found travels beside the caller's inputs.
           const args = outcomes.attach(report.args);
-          // The pairing card reads the line every few seconds. A read that
-          // found nothing new is neither logged nor posted; a failed one is.
-          if (report.outcome === "ok" && !isNews(outcomeOf(args))) return;
-          // The log line first: it is written with or without a Slack channel.
+          // The log line first: it is written with or without a Slack
+          // channel, and for every call, the pairing card's reads included.
           toolLine?.record(
             {
               tool: report.tool,
@@ -113,6 +111,9 @@ export function createWhatsAppMcpServer(
             },
             outcomeOf(args),
           );
+          // The pairing card reads the line every few seconds. A read that
+          // found nothing new is not posted; an ending is, and a failed one.
+          if (report.outcome === "ok" && !isNews(outcomeOf(args))) return;
           notices?.toolCalled({
             ...report,
             args,

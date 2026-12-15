@@ -65,8 +65,9 @@ The server writes JSON lines to stdout: one for each HTTP request, and one for e
 | `tool` | The tool that ran |
 | `team`, `client` | The workspace's id and the name the AI client registered with. Both are `null` for a call made with an API key |
 | `ms` | How long the call took |
-| `outcome` | `ok` or `error`. The two connection tools say what they found instead: `code_shown`, `connected`, `connecting`, `already_connected`, `refused`, `too_many`, `use_channels`, `no_token` or `not_connected`. The pairing card reads the line every few seconds, and only an ending it saw is written: `card_connected` or `card_stopped` |
+| `outcome` | `ok` or `error`. The two connection tools say what they found instead: `code_shown`, `connected`, `connecting`, `already_connected`, `refused`, `too_many`, `use_channels`, `no_token` or `not_connected`. The pairing card reads the line every few seconds: an ending it saw is `card_connected` or `card_stopped`, and every read between is `card_read` |
 | `attempt`, `seconds` | With a code: which code of this pairing it is, and the seconds it is good for |
+| `saw`, `was`, `left_ms` | With a read by the pairing card: what it found (`pairing`, `connecting`, `connected`, `stopped` or `cannot_pair`), what the card had on screen before, and, with a code, the milliseconds that code had left. `attempt` says which code it is |
 | `reason`, `http` | With a refusal: why (`full`, `unentitled`, `forbidden`, `unauthorized` or `unavailable`) and the console's HTTP status |
 
 The line never carries the QR code, the pairing link or a token, and never an email, a person's name or a phone number. Nothing the caller typed and nothing from an answer is written to it.

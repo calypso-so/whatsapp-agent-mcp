@@ -1,4 +1,4 @@
-import type { ToolOutcome } from "./PairingOutcome.js";
+import { isNews, type ToolOutcome } from "./PairingOutcome.js";
 import { maskPhones } from "./WhatsAppUsageSummary.js";
 
 /** What the line needs to know about one finished tool call. */
@@ -25,6 +25,9 @@ type Line = {
   seconds?: number;
   reason?: string;
   http?: number;
+  saw?: string;
+  was?: string;
+  left_ms?: number;
 };
 
 /**
@@ -34,9 +37,11 @@ type Line = {
  * `outcome` is one short word. A connection tool says what it found
  * (`code_shown`, `connected`, `connecting`, `already_connected`, `refused`,
  * `too_many`, `use_channels`, `no_token`, `not_connected`); the pairing
- * card's read says what it saw (`card_connected`, `card_stopped`), and only
- * when that is an ending; every other tool says `ok` or `error`. A call that failed says `error`, whatever it had
- * found before it failed.
+ * card's read says the ending it saw (`card_connected`, `card_stopped`) or,
+ * for every read between, `card_read` with what it found (`saw`), what the
+ * card had on screen (`was`) and, with a code, which one and what it had
+ * left; every other tool says `ok` or `error`. A call that failed says
+ * `error`, whatever it had found before it failed.
  *
  * The same rule as the operator post (`PairingOutcome.ts`): only states,
  * counts and reasons. Never the code, the pairing link, a token, an email, a
@@ -89,8 +94,15 @@ function said(found: ToolOutcome): Pick<Line, "outcome"> & Partial<Line> {
     case "connection":
       return { outcome: found.connected ? "connected" : "not_connected" };
     case "watched":
-      // The card's read: `card_connected`, `card_stopped` and so on.
-      return { outcome: `card_${found.state}` };
+      return {
+        // An ending keeps its own word, so endings are counted by it alone.
+        ...(isNews(found)
+          ? { outcome: `card_${found.state}` }
+          : { outcome: "card_read", saw: found.state }),
+        ...(found.was ? { was: found.was } : {}),
+        ...(found.attempt === undefined ? {} : { attempt: found.attempt }),
+        ...(found.leftMs === undefined ? {} : { left_ms: found.leftMs }),
+      };
     default:
       return { outcome: found.kind };
   }
