@@ -30,6 +30,14 @@ services:
       # that need no card. ChatGPT was seen drawing it on 2026-12-15.
       - key: WHATSAPP_SETUP_CARD_HOSTS
         value: "ChatGPT"
+      # "on": the overview brings the "right now" card (who is waiting, longest
+      # wait first). Unset or anything else, the overview is as it was.
+      - key: WHATSAPP_NOW_CARD
+        value: "on"
+      # The hosts told to lean on that card, comma separated: named only once
+      # seen drawing it beside the overview, as for the setup card above.
+      - key: WHATSAPP_NOW_CARD_HOSTS
+        value: ""
       # The same 32-byte key Calypso's authorization server seals grants with.
       # Unset, sign-in is off and only Calypso project keys are accepted.
       - key: WHATSAPP_TOKEN_ENC_KEY

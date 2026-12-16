@@ -11,6 +11,7 @@ import {
 } from "@calypsohq/elephant-mcp-server/kit";
 import { WhatsAppPairing } from "./api/WhatsAppPairing.js";
 import { WhatsAppReads } from "./api/WhatsAppReads.js";
+import type { NowCardRollout } from "./card/NowCardRollout.js";
 import type { PairingCardRollout } from "./card/PairingCardRollout.js";
 import { CONNECT } from "./groups.js";
 import { isNews, outcomeOf, ToolOutcomes } from "./notices/PairingOutcome.js";
@@ -48,6 +49,8 @@ export type WhatsAppMcpServerOptions = {
   };
   /** Who gets the pairing card. Absent, nobody does. */
   readonly pairingCard?: PairingCardRollout;
+  /** Who gets the "right now" card beside the overview. */
+  readonly nowCard?: NowCardRollout;
 };
 
 /**
@@ -75,7 +78,8 @@ export function createWhatsAppMcpServer(
   const outcomes = new ToolOutcomes();
   const team = options.pairing?.teamId ?? options.grant?.team;
   const offered = preset.toolsFor(grant);
-  const tools = options.pairingCard?.toolsFor(team, offered) ?? offered;
+  const withPairing = options.pairingCard?.toolsFor(team, offered) ?? offered;
+  const tools = options.nowCard?.toolsFor(withPairing) ?? withPairing;
   const context: WhatsAppContext = {
     outcomes,
     log: new ToolLogger(server, options.principal),
@@ -125,7 +129,10 @@ export function createWhatsAppMcpServer(
         }),
     );
   }
-  for (const card of options.pairingCard?.earlierCards(tools) ?? []) {
+  for (const card of [
+    ...(options.pairingCard?.earlierCards(tools) ?? []),
+    ...(options.nowCard?.earlierCards(tools) ?? []),
+  ]) {
     CardRegistrar.ensure(server, card);
   }
   registerPrompts(server);

@@ -75,6 +75,11 @@ export function channelsUrl(env: NodeJS.ProcessEnv = process.env): string {
   return `${consoleUrl(env)}/channels`;
 }
 
+/** The boards: where a person reads and answers the chats. */
+export function boardsUrl(env: NodeJS.ProcessEnv = process.env): string {
+  return `${consoleUrl(env)}/boards`;
+}
+
 /** Where a person sees the workspace's plan and chooses a paid one. */
 export function billingUrl(env: NodeJS.ProcessEnv = process.env): string {
   return `${consoleUrl(env)}/project/billing/whatsapp`;

@@ -17,6 +17,7 @@ import {
   RateLimiter,
   StatelessMcpEndpoint,
 } from "@calypsohq/elephant-mcp-server/kit";
+import { NowCardRollout } from "../dist/card/NowCardRollout.js";
 import { PairingCardRollout } from "../dist/card/PairingCardRollout.js";
 import { WHATSAPP_AGENT } from "../dist/preset.js";
 import { createWhatsAppMcpServer } from "../dist/WhatsAppMcpServer.js";
@@ -25,6 +26,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 8767);
 // The stand-in host draws the welcome, so it is told to use the card's button.
 process.env.WHATSAPP_SETUP_CARD_HOSTS = "ChatGPT";
+process.env.WHATSAPP_NOW_CARD_HOSTS = "ChatGPT";
 const TEAM = "dev-team";
 const MINUTE_MS = 60_000;
 
@@ -33,6 +35,16 @@ const MINUTE_MS = 60_000;
  * "before" and not now, or dropped and coming "back" by itself.
  */
 let history = "never";
+
+/** Who the made-up API says is waiting: "some", "many", "none" or "unlinked". */
+let waiting = "some";
+const WAITING = [
+  ["Maria Gonzalez", 42, "nobody", "Hola, sigue disponible el turno de las 5?"],
+  ["Carlos Ruiz", 17, "Ana", "I paid yesterday but still no confirmation"],
+  ["Lucia Perez", 6, "Calypso Agent", "Can I change my booking to Friday?"],
+  ["John Smith", 3, "nobody", "Do you open on Sundays?"],
+  ["Paula Diaz", 2, "Ana", "Gracias!"],
+];
 
 /** The made-up runtime: one line, codes of 60 s then 20 s, six in all. */
 const runtime = {
@@ -111,6 +123,63 @@ globalThis.fetch = async (url, init) => {
       as_of: at(now),
     });
   }
+  if (pathname.endsWith("/whatsapp/overview")) {
+    const linked = waiting !== "unlinked";
+    const count = { some: 3, many: 12, none: 0, unlinked: 0 }[waiting];
+    return Response.json({
+      boards: linked
+        ? [
+            {
+              board: "sales",
+              name: "Sales",
+              open_chats: 11,
+              unanswered: count,
+              unread: count ? 5 : 0,
+              taken: 4,
+              agent_on: true,
+            },
+            {
+              board: "support",
+              name: "Support",
+              open_chats: 6,
+              unanswered: 0,
+              unread: 0,
+              taken: 2,
+              agent_on: true,
+            },
+          ]
+        : [],
+      inbox: 0,
+      groups: 0,
+      longest_wait_minutes: count ? 42 : null,
+      line: linked ? "personal_qr" : null,
+      lines: linked ? ["personal_qr"] : [],
+      open_now: linked ? true : null,
+    });
+  }
+  if (pathname.endsWith("/whatsapp/chats")) {
+    const total = { some: 3, many: 12, none: 0, unlinked: 0 }[waiting];
+    const limit = Number(searchParams.get("limit")) || 25;
+    return Response.json({
+      chats: WAITING.slice(0, Math.min(total, limit)).map(
+        ([contact, minutes, owner, last], at) => ({
+          chat: `dev-${at}`,
+          contact,
+          phone: null,
+          board: "Sales",
+          column: "New",
+          owner,
+          waiting_minutes: minutes,
+          unread: 1,
+          last_message: last,
+          last_activity: null,
+          group: false,
+        }),
+      ),
+      total,
+      next_cursor: null,
+    });
+  }
   if (pathname.includes("/api/channel-runtime/")) {
     if (init?.method === "POST") {
       const given = runtime.status();
@@ -125,6 +194,7 @@ globalThis.fetch = async (url, init) => {
 const rollout = PairingCardRollout.fromEnv({
   WHATSAPP_PAIRING_CARD_TEAMS: TEAM,
 });
+const nowCard = NowCardRollout.fromEnv({ WHATSAPP_NOW_CARD: "on" });
 
 /**
  * The real endpoint, as production serves it, for one made-up caller: the
@@ -149,6 +219,7 @@ class DevEndpoint extends StatelessMcpEndpoint {
         accessToken: "dev-token",
       },
       pairingCard: rollout,
+      nowCard,
       toolLine: {
         record: (call, found) =>
           console.log(
@@ -200,7 +271,10 @@ createServer(async (req, res) => {
       runtime.connectedAt = Date.now();
     } else if (req.method === "POST" && pathname === "/dev/reset")
       runtime.reset();
-    else if (req.method === "POST" && pathname === "/dev/line") {
+    else if (req.method === "POST" && pathname === "/dev/waiting") {
+      const is = searchParams.get("is");
+      waiting = ["many", "none", "unlinked"].includes(is) ? is : "some";
+    } else if (req.method === "POST" && pathname === "/dev/line") {
       const was = searchParams.get("was");
       history = ["before", "back"].includes(was) ? was : "never";
       runtime.reset();

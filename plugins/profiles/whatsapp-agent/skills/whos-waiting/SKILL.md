@@ -18,6 +18,8 @@ Call `whatsapp-overview` first, with no arguments. For each board it returns:
 
 It also returns the `inbox` (chats on no board yet), `longest_wait_minutes`, whether the team is inside its opening hours (`open_now`), and the connected WhatsApp `line`. If the answer carries a `next_step`, tell the user that step: nothing is connected or no chat is open yet.
 
+When the answer carries `beside_the_card`, a card is shown with it: the card has the numbers and names the customers who have waited longest. Say `summary` once, as written, and stop there. Do not list the chats again and do not call `whatsapp-list-chats` for them; go on when the user asks for more, such as one board, one teammate or everyone waiting.
+
 ## List the chats
 
 Call `whatsapp-list-chats` to name the customers.

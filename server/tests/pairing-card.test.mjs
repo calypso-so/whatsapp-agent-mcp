@@ -702,6 +702,7 @@ test("the address the page had before still answers, with the page of today", as
     "ui://whatsapp/pairing-89a9625640e8.html",
     "ui://whatsapp/pairing-c91829103159.html",
     "ui://whatsapp/pairing-cf82cfa15667.html",
+    "ui://whatsapp/pairing-bb343ebf2a1c.html",
   ];
   const client = await connect();
   const { tools } = await client.listTools();
@@ -716,7 +717,7 @@ test("the address the page had before still answers, with the page of today", as
   // The tools name only today's address.
   assert.doesNotMatch(
     JSON.stringify(tools),
-    /b70b1978f0ff|89a9625640e8|c91829103159|cf82cfa15667/,
+    /b70b1978f0ff|89a9625640e8|c91829103159|cf82cfa15667|bb343ebf2a1c/,
   );
   await client.close();
 

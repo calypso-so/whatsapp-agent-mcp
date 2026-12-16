@@ -32,9 +32,32 @@ export function drawsTheSetupCard(
   clientName: string | undefined,
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
+  return named(env[SETUP_CARD_HOSTS_ENV], clientName);
+}
+
+/** The env name that lists the hosts told to lean on the "right now" card. */
+export const NOW_CARD_HOSTS_ENV = "WHATSAPP_NOW_CARD_HOSTS";
+
+/**
+ * Whether a host draws the card beside the overview. The same caution as
+ * for the setup card: a host is named only after it has been seen drawing
+ * it, and until then every caller gets the words that need no card.
+ */
+export function drawsTheNowCard(
+  clientName: string | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return named(env[NOW_CARD_HOSTS_ENV], clientName);
+}
+
+/** A host's name is on a comma-separated list. */
+function named(
+  list: string | undefined,
+  clientName: string | undefined,
+): boolean {
   const name = (clientName ?? "").trim().toLowerCase();
   if (!name) return false;
-  return (env[SETUP_CARD_HOSTS_ENV] ?? "")
+  return (list ?? "")
     .split(",")
     .map((host) => host.trim().toLowerCase())
     .includes(name);

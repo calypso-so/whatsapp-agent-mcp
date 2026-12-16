@@ -61,7 +61,7 @@
   .pitch { flex: 1; display: flex; flex-direction: column; }
 
   /* For a line that was linked before, the same side reports on it: where it stands, in a word, a sentence and two facts. */
-  .chip { margin-left: auto; flex: none; display: none; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 1; padding: 5px 9px 5px 8px; border-radius: 999px; border: 1px solid var(--card-outline); background: var(--card-bg); color: var(--card-muted); }
+  .chip { max-width: 100%; margin-bottom: 10px; display: none; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 1; padding: 5px 9px 5px 8px; border-radius: 999px; border: 1px solid var(--card-outline); background: var(--card-bg); color: var(--card-muted); }
   .chip i { width: 7px; height: 7px; border-radius: 50%; background: #e5484d; }
   .chip.is-wait i { background: #f5a524; }
   .chip.is-on i { background: #25d366; }
@@ -111,6 +111,7 @@
   .card.returning .pitch { display: none; }
   .card.returning .report { display: block; }
   .card.returning .chip { display: inline-flex; }
+  .card.returning .brand { margin-bottom: 12px; }
   .card.returning .stage { min-height: 0; justify-content: center; }
   .card.returning .view { flex: none; }
   .card.returning #bigger { margin-top: 12px; }
@@ -127,8 +128,9 @@
 <body>
 <div class="card alone" id="card">
   <div class="about">
-    <div class="brand"><img src="__CARD_LOGO__" alt="" /><span id="product"></span><span class="chip" id="chip"><i></i><span id="chipText"></span></span></div>
+    <div class="brand"><img src="__CARD_LOGO__" alt="" /><span id="product"></span></div>
     <div class="report" role="status">
+      <span class="chip" id="chip"><i></i><span id="chipText"></span></span>
       <h1 id="reportTitle">Your WhatsApp isn't linked</h1>
       <p class="tagline" id="reportText"></p>
       <div class="fact" id="fact0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span></span></div>

@@ -38,6 +38,7 @@ const EARLIER_FINGERPRINTS = [
   "89a9625640e8",
   "c91829103159",
   "cf82cfa15667",
+  "bb343ebf2a1c",
 ];
 
 const address = (fingerprint: string) =>
