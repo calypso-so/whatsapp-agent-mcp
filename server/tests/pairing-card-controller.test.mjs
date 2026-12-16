@@ -498,3 +498,181 @@ test("behind a welcome, a line found connected or mid-pairing is shown as it is;
   assert.equal(down.last().kind, "welcome");
   assert.deepEqual(down.calls, ["watch nothing"]);
 });
+
+// --- a line that was linked before ----------------------------------------------
+
+const LINKED_AT = T0 - 6 * 3_600_000;
+const DROPPED_AT = T0 - 12 * 60_000;
+
+test("a line that was linked before is reported with its times: one read behind it, nothing started, and one press shows the code", async () => {
+  const c = card({
+    watch: [result("stopped")],
+    connect: [(now) => code(1, now + 60_000, now)],
+  });
+  assert.equal(c.controller.linkedBefore, false);
+  c.controller.delivered(
+    result("relink", {
+      lastConnectedAtMs: LINKED_AT,
+      lastDisconnectedAtMs: DROPPED_AT,
+    }),
+  );
+  assert.deepEqual(c.last(), {
+    kind: "relink",
+    lastConnectedAtMs: LINKED_AT,
+    lastDisconnectedAtMs: DROPPED_AT,
+  });
+  assert.equal(c.controller.linkedBefore, true);
+  await c.settle();
+  // The read found no pairing, which is what the offer expects: it stays.
+  assert.deepEqual(c.calls, ["watch nothing"]);
+  assert.equal(c.last().kind, "relink");
+  assert.deepEqual(c.waiting(), []);
+  // Left open for an hour, it is still the same report and nothing was started.
+  await c.pass(60 * 60_000);
+  assert.equal(c.last().kind, "relink");
+  assert.deepEqual(c.calls, ["watch nothing"]);
+
+  c.controller.pressedStart();
+  await c.settle();
+  assert.equal(c.last().kind, "code");
+  assert.equal(c.calls.at(-1), "connect");
+  // The card reports on a line to the end: it never turns into the welcome.
+  assert.equal(c.controller.linkedBefore, true);
+});
+
+test("a read that fails behind the report leaves the report", async () => {
+  const c = card({ watch: [new Error("down")] });
+  c.controller.delivered(result("relink", { lastConnectedAtMs: LINKED_AT }));
+  await c.settle();
+  assert.deepEqual(c.last(), { kind: "relink", lastConnectedAtMs: LINKED_AT });
+  assert.deepEqual(c.waiting(), []);
+});
+
+test("a code for a line that was linked before says so, and a line never linked does not", async () => {
+  const before = card({ watch: [(now) => code(1, T0 + 60_000, now)] });
+  before.controller.delivered(
+    result("pairing", {
+      code: { svg: SVG, seq: 1, expiresAtMs: T0 + 60_000 },
+      lastConnectedAtMs: LINKED_AT,
+    }),
+  );
+  assert.equal(before.controller.linkedBefore, true);
+
+  const never = card({ watch: [(now) => code(1, T0 + 60_000, now)] });
+  never.controller.delivered(code(1, T0 + 60_000));
+  assert.equal(never.controller.linkedBefore, false);
+});
+
+test("a linked line says since when, and whether new chats are paused", async () => {
+  const c = card({ watch: [result("connected")] });
+  c.controller.delivered(
+    result("connected", { lastConnectedAtMs: LINKED_AT, paused: true }),
+  );
+  assert.deepEqual(c.views[0], {
+    kind: "connected",
+    sinceMs: LINKED_AT,
+    paused: true,
+  });
+  assert.equal(c.controller.linkedBefore, true);
+  // The read that confirms it knows neither: what was said stands.
+  await c.settle();
+  assert.deepEqual(c.calls, ["watch nothing"]);
+  assert.deepEqual(c.last(), {
+    kind: "connected",
+    sinceMs: LINKED_AT,
+    paused: true,
+  });
+});
+
+test("a line coming back by itself is watched until it is back, with nothing started", async () => {
+  const c = card({
+    watch: [
+      result("stopped"),
+      result("connecting"),
+      result("stopped"),
+      result("connected"),
+    ],
+  });
+  c.controller.delivered(
+    result("reconnecting", { lastDisconnectedAtMs: DROPPED_AT }),
+  );
+  assert.deepEqual(c.last(), {
+    kind: "reconnecting",
+    lastDisconnectedAtMs: DROPPED_AT,
+  });
+  await c.settle();
+  // No pairing is running, and none is expected: it keeps looking.
+  assert.equal(c.last().kind, "reconnecting");
+  assert.deepEqual(c.waiting(), [READ_EVERY_MS]);
+  await c.pass(READ_EVERY_MS);
+  // The socket opening is the line coming back, not a phone mid-scan.
+  assert.equal(c.last().kind, "reconnecting");
+  await c.pass(READ_EVERY_MS);
+  assert.equal(c.last().kind, "reconnecting");
+  await c.pass(READ_EVERY_MS);
+  assert.equal(c.last().kind, "connected");
+  assert.deepEqual(c.waiting(), []);
+  assert.equal(c.calls.includes("connect"), false);
+});
+
+test("a line that does not come back is left as it was said: no code failed, and none ran out", async () => {
+  const still = card({ watch: [result("stopped")] });
+  still.controller.delivered(result("reconnecting"));
+  await still.settle();
+  assert.deepEqual(still.waiting(), [READ_EVERY_MS]);
+  await still.pass(WATCH_FOR_MS + READ_EVERY_MS);
+  // It looked for the five minutes a card looks, and then stopped looking.
+  assert.equal(still.calls.length > 50, true);
+  assert.equal(still.last().kind, "reconnecting");
+  assert.deepEqual(still.waiting(), []);
+  assert.equal(still.calls.includes("connect"), false);
+
+  const down = card({ watch: [new Error("down")] });
+  down.controller.delivered(result("reconnecting"));
+  await down.settle();
+  await down.pass(RETRY_AFTER_MS.reduce((sum, ms) => sum + ms, 0) * 2);
+  assert.equal(down.last().kind, "reconnecting");
+  assert.equal(
+    down.calls.filter((call) => call.startsWith("watch")).length,
+    FAILURES_BEFORE_STOPPING,
+  );
+});
+
+test("the times a card is handed are believed only as times", () => {
+  const read = (extra) => readPairingCardPayload(result("relink", extra));
+  assert.equal(
+    read({ lastConnectedAtMs: LINKED_AT }).lastConnectedAtMs,
+    LINKED_AT,
+  );
+  for (const not of ["yesterday", -5, 0, Number.NaN, null, {}]) {
+    const payload = read({ lastConnectedAtMs: not, lastDisconnectedAtMs: not });
+    assert.equal("lastConnectedAtMs" in payload, false);
+    assert.equal("lastDisconnectedAtMs" in payload, false);
+  }
+  assert.equal(
+    readPairingCardPayload(result("connected", { paused: true })).paused,
+    true,
+  );
+  assert.equal(
+    "paused" in readPairingCardPayload(result("connected", { paused: "yes" })),
+    false,
+  );
+  for (const state of ["relink", "reconnecting"]) {
+    assert.equal(readPairingCardPayload(result(state)).state, state);
+  }
+});
+
+test("the report has its words in each language of the product", () => {
+  const english = Object.keys(cardCopy("en").report).sort();
+  for (const locale of ["es", "pt-BR"]) {
+    const words = cardCopy(locale).report;
+    assert.deepEqual(Object.keys(words).sort(), english);
+    for (const [key, said] of Object.entries(words)) {
+      assert.equal(typeof said === "string" && said.length > 0, true, key);
+      // Nothing left in English but the product's own names.
+      if (!["reconnect"].includes(key)) {
+        assert.notEqual(said, cardCopy("en").report[key], `${locale} ${key}`);
+      }
+    }
+  }
+});

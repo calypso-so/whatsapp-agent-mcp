@@ -5,7 +5,11 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { PairingCard } from "../dist/card/PairingCard.js";
 import { readPairingCardPayload } from "../dist/card/PairingCardPayload.js";
 import { PairingCardRollout } from "../dist/card/PairingCardRollout.js";
-import { TO_CONNECT, TO_CONNECT_BY_CARD } from "../dist/connectionStep.js";
+import {
+  BESIDE_THE_STATUS_CARD,
+  TO_CONNECT,
+  TO_CONNECT_BY_CARD,
+} from "../dist/connectionStep.js";
 import { ToolCallLine } from "../dist/notices/ToolCallLine.js";
 import { summarizeWhatsAppArgs } from "../dist/notices/WhatsAppUsageSummary.js";
 import { WHATSAPP_AGENT } from "../dist/preset.js";
@@ -434,18 +438,19 @@ test("a caller with no token of their own is told so by the card too", async () 
 const check = (client) =>
   client.callTool({ name: "whatsapp-connection-status", arguments: {} });
 
-/** What the model is given beside the welcome, in this order. */
-const WELCOME_FIELDS = [
+/** What the model is given beside the card, in this order, and nothing more. */
+const BESIDE_FIELDS = [
   "state",
   "connected",
   "line",
   "receiving_new_conversations",
   "can_pair_by_qr",
   "next_step",
-  "to_connect",
 ];
+const HOUR_MS = 3_600_000;
+const ago = (ms) => new Date(Date.now() - ms).toISOString();
 
-test("the connection check brings the card: the welcome, the connected line, or why not from here", async () => {
+test("a line that was never linked gets the welcome, and one line under it", async () => {
   const client = await connect();
   const tools = await listed(client);
   const checkTool = tools["whatsapp-connection-status"];
@@ -456,52 +461,138 @@ test("the connection check brings the card: the welcome, the connected line, or 
   assert.equal(checkTool.description.endsWith(WITH_THE_SETUP_CARD), true);
   assert.equal(checkTool.annotations.readOnlyHint, true);
 
-  // Nothing is connected and a scan is the fix: the welcome, which starts nothing.
-  let result = await check(client);
-  assert.equal(readPairingCardPayload(result).state, "welcome");
+  // Nothing was ever connected and a scan is the fix: the welcome, which starts nothing.
+  const result = await check(client);
+  const card = readPairingCardPayload(result);
+  assert.equal(card.state, "welcome");
+  assert.equal(card.lastConnectedAtMs, undefined);
   assert.equal(
     textOf(result).next_step,
     "Tap Connect WhatsApp in the card, then scan the code with your phone. The card turns green when you're linked.",
   );
   assert.equal(textOf(result).to_connect, TO_CONNECT_BY_CARD);
+  assert.deepEqual(Object.keys(textOf(result)), [
+    ...BESIDE_FIELDS,
+    "to_connect",
+  ]);
   assert.deepEqual(runtimeCalls(), []);
-  // One line under the welcome: nothing an assistant would recite beside it.
-  assert.deepEqual(Object.keys(textOf(result)), WELCOME_FIELDS);
+  await client.close();
+});
 
-  // A line that dropped says so in a person's words, how long ago and not
-  // the date, and points at the same button.
+test("a line that was linked before gets a report of it, never the welcome again", async () => {
+  const client = await connect();
+  const linkedAt = ago(6 * HOUR_MS);
+  const droppedAt = ago(12 * 60_000);
+
+  // Unlinked from the dashboard: the API says not connected, and still when it was.
+  for (const state of ["not_connected", "disconnected", "connecting"]) {
+    connection = {
+      ...connection,
+      state,
+      last_connected_at: linkedAt,
+      last_disconnected_at: droppedAt,
+      as_of: ago(1_000),
+    };
+    const result = await check(client);
+    const card = readPairingCardPayload(result);
+    assert.equal(card.state, "relink", state);
+    // The times go to the card, which says them in the person's own time zone.
+    assert.equal(card.lastConnectedAtMs, Date.parse(linkedAt));
+    assert.equal(card.lastDisconnectedAtMs, Date.parse(droppedAt));
+    assert.equal(
+      textOf(result).next_step,
+      "Your WhatsApp isn't linked. Tap Reconnect WhatsApp in the card to link it again.",
+    );
+    assert.equal(textOf(result).to_connect, TO_CONNECT_BY_CARD);
+    // Nothing the assistant could turn into a table of field names, a date or a link.
+    assert.deepEqual(Object.keys(textOf(result)), [
+      ...BESIDE_FIELDS,
+      "to_connect",
+    ]);
+    assert.doesNotMatch(
+      JSON.stringify(textOf(result)).replace(TO_CONNECT_BY_CARD, ""),
+      /UTC|https?:|\d{4}-\d{2}/,
+    );
+  }
+  assert.deepEqual(runtimeCalls(), []);
+
+  // The connect tool's own card knows it too, so it opens on the report.
+  const started = readPairingCardPayload(await start(client));
+  assert.equal(started.state, "pairing");
+  assert.equal(started.lastConnectedAtMs, Date.parse(linkedAt));
+  await client.close();
+});
+
+test("a linked line and one coming back by itself are reported in one line each", async () => {
+  const client = await connect();
+  const linkedAt = ago(3 * HOUR_MS);
   connection = {
     ...connection,
-    state: "disconnected",
-    last_disconnected_at: new Date(Date.now() - 5 * 3_600_000).toISOString(),
-    as_of: new Date().toISOString(),
+    state: "connected",
+    connected: true,
+    receiving_new_conversations: true,
+    can_pair_by_qr: false,
+    last_connected_at: linkedAt,
+    as_of: ago(1_000),
+  };
+  let result = await check(client);
+  let card = readPairingCardPayload(result);
+  assert.equal(card.state, "connected");
+  assert.equal(card.paused, undefined);
+  assert.equal(card.lastConnectedAtMs, Date.parse(linkedAt));
+  assert.equal(textOf(result).next_step, "Your WhatsApp is linked.");
+  assert.equal(textOf(result).beside_the_card, BESIDE_THE_STATUS_CARD);
+  assert.equal(textOf(result).to_connect, undefined);
+  assert.deepEqual(Object.keys(textOf(result)), [
+    ...BESIDE_FIELDS,
+    "beside_the_card",
+  ]);
+
+  // Dropped a moment ago and coming back: nothing to press, and the card looks again by itself.
+  const droppedAt = ago(40_000);
+  connection = {
+    ...connection,
+    state: "reconnecting",
+    connected: false,
+    receiving_new_conversations: false,
+    last_disconnected_at: droppedAt,
   };
   result = await check(client);
-  assert.equal(readPairingCardPayload(result).state, "welcome");
+  card = readPairingCardPayload(result);
+  assert.equal(card.state, "reconnecting");
+  assert.equal(card.lastDisconnectedAtMs, Date.parse(droppedAt));
   assert.equal(
     textOf(result).next_step,
-    "Your WhatsApp came unlinked about 5 hours ago. Tap Connect WhatsApp in the card to link it again.",
+    "Your WhatsApp is coming back by itself. There is nothing to do.",
   );
-  assert.deepEqual(Object.keys(textOf(result)), WELCOME_FIELDS);
-  assert.doesNotMatch(JSON.stringify(textOf(result)), /UTC|https?:/);
+  assert.equal(textOf(result).beside_the_card, BESIDE_THE_STATUS_CARD);
 
-  connection = { ...connection, state: "connected", connected: true };
+  // Linked and paused: the card says so, and the words keep the page that resumes it.
+  connection = {
+    ...connection,
+    state: "paused",
+    connected: true,
+    receiving_new_conversations: false,
+  };
   result = await check(client);
-  assert.equal(readPairingCardPayload(result).state, "connected");
-  assert.equal(textOf(result).next_step, undefined);
-  assert.equal(textOf(result).to_connect, undefined);
-  // Past the welcome, the times are there for whoever asks.
+  card = readPairingCardPayload(result);
+  assert.equal(card.state, "connected");
+  assert.equal(card.paused, true);
+  assert.match(textOf(result).next_step, /paused\. Resume them at https:/);
+  assert.equal(textOf(result).beside_the_card, undefined);
   assert.equal("as_of" in textOf(result), true);
-  assert.equal("last_disconnected_at" in textOf(result), true);
+  await client.close();
+});
 
-  // A line that is not paired by a scan: the card says what the model says.
+test("a line that is not paired by a scan: the card says what the model says", async () => {
+  const client = await connect();
   connection = {
     ...connection,
     state: "setup_pending",
     connected: false,
     can_pair_by_qr: false,
   };
-  result = await check(client);
+  const result = await check(client);
   const card = readPairingCardPayload(result);
   assert.equal(card.state, "cannot_pair");
   assert.equal(card.words, textOf(result).next_step);
@@ -582,6 +673,7 @@ test("the address the page had before still answers, with the page of today", as
   const earlier = [
     "ui://whatsapp/pairing-b70b1978f0ff.html",
     "ui://whatsapp/pairing-89a9625640e8.html",
+    "ui://whatsapp/pairing-c91829103159.html",
   ];
   const client = await connect();
   const { tools } = await client.listTools();
@@ -594,7 +686,10 @@ test("the address the page had before still answers, with the page of today", as
     assert.deepEqual(kept, { ...today, uri: before });
   }
   // The tools name only today's address.
-  assert.doesNotMatch(JSON.stringify(tools), /b70b1978f0ff|89a9625640e8/);
+  assert.doesNotMatch(
+    JSON.stringify(tools),
+    /b70b1978f0ff|89a9625640e8|c91829103159/,
+  );
   await client.close();
 
   // A caller who is not offered the card finds no page at any address.

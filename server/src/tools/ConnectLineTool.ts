@@ -80,6 +80,7 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
       ConnectLineTool.links(connection.workspaceId, context.clientName),
       Boolean(this.card),
       Boolean(this.card) && drawsTheCard(context.clientName),
+      connection.lastConnectedAtMs,
     );
     if (connection.connected) {
       note({ kind: "already_connected" });
@@ -152,6 +153,11 @@ export class ConnectLineTool extends McpTool<WhatsAppContext> {
       canPairByQr: read.can_pair_by_qr === true,
       workspaceId:
         typeof read.workspace_id === "string" ? read.workspace_id : "",
+      // A line that was linked before: the card then reports on it.
+      lastConnectedAtMs:
+        typeof read.last_connected_at === "string"
+          ? Date.parse(read.last_connected_at) || undefined
+          : undefined,
     };
   }
 

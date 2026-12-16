@@ -26,6 +26,13 @@ const PORT = Number(process.env.PORT ?? 8767);
 // The stand-in host draws the welcome, so it is told to use the card's button.
 process.env.WHATSAPP_SETUP_CARD_HOSTS = "ChatGPT";
 const TEAM = "dev-team";
+const MINUTE_MS = 60_000;
+
+/**
+ * What the made-up API remembers of the line: "never" linked, linked
+ * "before" and not now, or dropped and coming "back" by itself.
+ */
+let history = "never";
 
 /** The made-up runtime: one line, codes of 60 s then 20 s, six in all. */
 const runtime = {
@@ -33,6 +40,7 @@ const runtime = {
   speed: 1,
   startedAt: 0,
   connected: false,
+  connectedAt: 0,
   run: 0,
   start() {
     this.startedAt = Date.now();
@@ -78,11 +86,29 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
   const { pathname, searchParams } = new URL(String(url));
   if (pathname.endsWith("/whatsapp/connection")) {
+    const now = Date.now();
+    const at = (ms) => new Date(ms).toISOString();
     return Response.json({
       workspace_id: TEAM,
-      state: runtime.connected ? "connected" : "not_connected",
+      state: runtime.connected
+        ? "connected"
+        : history === "back"
+          ? "reconnecting"
+          : "not_connected",
       connected: runtime.connected,
-      can_pair_by_qr: true,
+      receiving_new_conversations: runtime.connected,
+      can_pair_by_qr: !runtime.connected && history !== "back",
+      ...(runtime.connected
+        ? { last_connected_at: at(runtime.connectedAt) }
+        : history === "never"
+          ? {}
+          : {
+              last_connected_at: at(now - 372 * MINUTE_MS),
+              last_disconnected_at: at(
+                now - (history === "back" ? 1 : 12) * MINUTE_MS,
+              ),
+            }),
+      as_of: at(now),
     });
   }
   if (pathname.includes("/api/channel-runtime/")) {
@@ -169,11 +195,16 @@ createServer(async (req, res) => {
       await endpoint.handle(req, res, await readJson(req));
       return;
     }
-    if (req.method === "POST" && pathname === "/dev/scan")
+    if (req.method === "POST" && pathname === "/dev/scan") {
       runtime.connected = true;
-    else if (req.method === "POST" && pathname === "/dev/reset")
+      runtime.connectedAt = Date.now();
+    } else if (req.method === "POST" && pathname === "/dev/reset")
       runtime.reset();
-    else if (req.method === "POST" && pathname === "/dev/speed") {
+    else if (req.method === "POST" && pathname === "/dev/line") {
+      const was = searchParams.get("was");
+      history = ["before", "back"].includes(was) ? was : "never";
+      runtime.reset();
+    } else if (req.method === "POST" && pathname === "/dev/speed") {
       runtime.speed = Math.max(1, Number(searchParams.get("x")) || 1);
     } else {
       res.writeHead(404).end();

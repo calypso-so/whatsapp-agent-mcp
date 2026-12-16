@@ -9,8 +9,10 @@ import { consoleUrl } from "../WhatsAppConsole.js";
  * The pairing card: the page a host draws beside `whatsapp-connect-line`
  * and beside `whatsapp-connection-status`.
  *
- * From the connection check it opens on a welcome: what WhatsApp Agent does,
- * why it is safe, and one button that starts the pairing.
+ * From the connection check it opens on a welcome for a line that was never
+ * linked: what WhatsApp Agent does, why it is safe, and one button that
+ * starts the pairing. For a line that was linked before it opens on a report
+ * of that line: where it stands, when it last linked, and the same button.
  *
  * It shows the code, counts it down, swaps the next one in by itself and
  * turns green when the phone is linked. It reaches nothing by itself: every
@@ -31,7 +33,7 @@ import { consoleUrl } from "../WhatsAppConsole.js";
  * answering, with the page of today. When the page changes, the fingerprint
  * it had goes on this list.
  */
-const EARLIER_FINGERPRINTS = ["b70b1978f0ff", "89a9625640e8"];
+const EARLIER_FINGERPRINTS = ["b70b1978f0ff", "89a9625640e8", "c91829103159"];
 
 const address = (fingerprint: string) =>
   `ui://whatsapp/pairing-${fingerprint}.html`;

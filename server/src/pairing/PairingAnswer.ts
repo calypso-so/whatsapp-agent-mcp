@@ -46,6 +46,12 @@ export class PairingAnswer {
     private readonly withCard = false,
     /** True when the caller's host is known to draw that card. */
     private readonly cardShown = false,
+    /**
+     * When the line last linked, where the caller knows. The card reports
+     * on a line that was linked before, where it would otherwise introduce
+     * itself.
+     */
+    private readonly lastConnectedAtMs?: number,
   ) {}
 
   /**
@@ -122,26 +128,46 @@ export class PairingAnswer {
 
   /**
    * The card's part for the connection check: the welcome that offers to
-   * connect, a line that is connected, or the sentence that says why it
+   * connect, the same offer for a line that was linked before, a line that
+   * is connected or coming back by itself, or the sentence that says why it
    * cannot be paired from here and the page that fixes it.
    */
   forCheck(
     found:
-      | { readonly kind: "welcome" | "connected" }
+      | { readonly kind: "welcome" }
+      | {
+          readonly kind: "relink" | "reconnecting";
+          readonly lastDisconnectedAtMs?: number;
+        }
+      | { readonly kind: "connected"; readonly paused?: boolean }
       | {
           readonly kind: "cannot";
           readonly words: string;
           readonly fixLink: string;
         },
   ): Pick<ToolOutput, "forCard"> {
-    if (found.kind === "cannot") {
-      return this.forCard({
-        ...this.card("cannot_pair"),
-        words: found.words,
-        fixLink: found.fixLink,
-      });
+    switch (found.kind) {
+      case "cannot":
+        return this.forCard({
+          ...this.card("cannot_pair"),
+          words: found.words,
+          fixLink: found.fixLink,
+        });
+      case "connected":
+        return this.forCard({
+          ...this.card("connected"),
+          ...(found.paused ? { paused: true } : {}),
+        });
+      case "welcome":
+        return this.forCard(this.card("welcome"));
+      default:
+        return this.forCard({
+          ...this.card(found.kind),
+          ...(found.lastDisconnectedAtMs
+            ? { lastDisconnectedAtMs: found.lastDisconnectedAtMs }
+            : {}),
+        });
     }
-    return this.forCard(this.card(found.kind));
   }
 
   private async cardSighting(
@@ -209,6 +235,9 @@ export class PairingAnswer {
       state,
       serverNowMs: Date.now(),
       link: this.links.pairing,
+      ...(this.lastConnectedAtMs
+        ? { lastConnectedAtMs: this.lastConnectedAtMs }
+        : {}),
     };
   }
 

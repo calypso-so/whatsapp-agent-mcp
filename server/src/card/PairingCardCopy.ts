@@ -44,6 +44,47 @@ export type CardCopy = {
   readonly startAgain: string;
   readonly cannotTitle: string;
   readonly openThePage: string;
+  /** The words of the report on a line that was linked before. */
+  readonly report: ReportCopy;
+};
+
+/**
+ * What the card says of a line that was linked before: where it stands, in
+ * a word and a sentence, and the facts under them. The words that end in a
+ * time ("Unlinked", "Last linked") are followed by one, said by `CardTimes`.
+ */
+export type ReportCopy = {
+  readonly notLinked: string;
+  readonly relinkTitle: string;
+  readonly relinkText: string;
+  readonly reconnect: string;
+  readonly relinkCaption: string;
+  /** Followed by how long ago: "Unlinked 12 minutes ago". */
+  readonly unlinked: string;
+  /** Followed by when: "Last linked today, 7:19 PM". */
+  readonly lastLinked: string;
+  readonly waitingForScan: string;
+  readonly codeRenews: string;
+  readonly nothingToType: string;
+  readonly linking: string;
+  readonly linkingTitle: string;
+  readonly linkingText: string;
+  readonly linked: string;
+  readonly linkedTitle: string;
+  readonly linkedText: string;
+  /** Followed by when: "Linked today, 7:42 PM". */
+  readonly linkedSince: string;
+  readonly linkedJustNow: string;
+  readonly readOnly: string;
+  readonly paused: string;
+  readonly pausedText: string;
+  readonly comingBack: string;
+  readonly comingBackTitle: string;
+  readonly comingBackText: string;
+  /** Followed by how long ago: "Dropped 2 minutes ago". */
+  readonly dropped: string;
+  readonly checksByItself: string;
+  readonly checkingAgain: string;
 };
 
 const en: CardCopy = {
@@ -95,6 +136,36 @@ const en: CardCopy = {
   startAgain: "Start again",
   cannotTitle: "This WhatsApp can't be connected from here.",
   openThePage: "Open the page",
+  report: {
+    notLinked: "Not linked",
+    relinkTitle: "Your WhatsApp isn't linked",
+    relinkText:
+      "New chats aren't reaching your boards until you link it again.",
+    reconnect: "Reconnect WhatsApp",
+    relinkCaption: "One scan from your phone. About a minute.",
+    unlinked: "Unlinked",
+    lastLinked: "Last linked",
+    waitingForScan: "Waiting for scan",
+    codeRenews: "The code renews by itself",
+    nothingToType: "Nothing to type, no password",
+    linking: "Linking",
+    linkingTitle: "Linking your WhatsApp",
+    linkingText: "Keep WhatsApp open on your phone.",
+    linked: "Linked",
+    linkedTitle: "Your WhatsApp is linked",
+    linkedText: "New chats are reaching your boards.",
+    linkedSince: "Linked",
+    linkedJustNow: "Linked just now",
+    readOnly: "Read-only: it never messages your customers",
+    paused: "Paused",
+    pausedText: "New chats are paused. Resume them in Calypso.",
+    comingBack: "Coming back",
+    comingBackTitle: "Your WhatsApp is coming back by itself",
+    comingBackText: "Nothing to do. This usually takes under a minute.",
+    dropped: "Dropped",
+    checksByItself: "This card checks again by itself",
+    checkingAgain: "Checking again in a few seconds",
+  },
 };
 
 const es: CardCopy = {
@@ -153,6 +224,36 @@ const es: CardCopy = {
   startAgain: "Empezar de nuevo",
   cannotTitle: "Este WhatsApp no se puede conectar desde aquí.",
   openThePage: "Abrir la página",
+  report: {
+    notLinked: "Sin vincular",
+    relinkTitle: "Tu WhatsApp no está vinculado",
+    relinkText:
+      "Los chats nuevos no llegan a tus tableros hasta que lo vincules de nuevo.",
+    reconnect: "Reconectar WhatsApp",
+    relinkCaption: "Un escaneo desde tu teléfono. Más o menos un minuto.",
+    unlinked: "Desvinculado",
+    lastLinked: "Última vinculación",
+    waitingForScan: "Esperando el escaneo",
+    codeRenews: "El código se renueva solo",
+    nothingToType: "Nada que escribir, sin contraseña",
+    linking: "Vinculando",
+    linkingTitle: "Vinculando tu WhatsApp",
+    linkingText: "Mantén WhatsApp abierto en tu teléfono.",
+    linked: "Vinculado",
+    linkedTitle: "Tu WhatsApp está vinculado",
+    linkedText: "Los chats nuevos están llegando a tus tableros.",
+    linkedSince: "Vinculado",
+    linkedJustNow: "Vinculado hace un momento",
+    readOnly: "Solo lectura: nunca envía mensajes a tus clientes",
+    paused: "En pausa",
+    pausedText: "Los chats nuevos están en pausa. Reanúdalos en Calypso.",
+    comingBack: "Volviendo",
+    comingBackTitle: "Tu WhatsApp está volviendo solo",
+    comingBackText: "No hay nada que hacer. Suele tardar menos de un minuto.",
+    dropped: "Se cayó",
+    checksByItself: "Esta tarjeta vuelve a comprobar sola",
+    checkingAgain: "Comprobando de nuevo en unos segundos",
+  },
 };
 
 const pt: CardCopy = {
@@ -211,6 +312,36 @@ const pt: CardCopy = {
   startAgain: "Começar de novo",
   cannotTitle: "Este WhatsApp não pode ser conectado daqui.",
   openThePage: "Abrir a página",
+  report: {
+    notLinked: "Não conectado",
+    relinkTitle: "Seu WhatsApp não está conectado",
+    relinkText:
+      "As novas conversas não chegam aos seus quadros até você conectar de novo.",
+    reconnect: "Reconectar WhatsApp",
+    relinkCaption: "Uma leitura com o seu telefone. Cerca de um minuto.",
+    unlinked: "Desconectado",
+    lastLinked: "Última conexão",
+    waitingForScan: "Aguardando a leitura",
+    codeRenews: "O código se renova sozinho",
+    nothingToType: "Nada para digitar, sem senha",
+    linking: "Conectando",
+    linkingTitle: "Conectando o seu WhatsApp",
+    linkingText: "Mantenha o WhatsApp aberto no seu telefone.",
+    linked: "Conectado",
+    linkedTitle: "Seu WhatsApp está conectado",
+    linkedText: "As novas conversas estão chegando aos seus quadros.",
+    linkedSince: "Conectado",
+    linkedJustNow: "Conectado agora mesmo",
+    readOnly: "Somente leitura: nunca envia mensagens aos seus clientes",
+    paused: "Em pausa",
+    pausedText: "As novas conversas estão em pausa. Retome-as no Calypso.",
+    comingBack: "Voltando",
+    comingBackTitle: "Seu WhatsApp está voltando sozinho",
+    comingBackText: "Não há nada a fazer. Costuma levar menos de um minuto.",
+    dropped: "Caiu",
+    checksByItself: "Este cartão verifica de novo sozinho",
+    checkingAgain: "Verificando de novo em alguns segundos",
+  },
 };
 
 const COPY: Readonly<Record<string, CardCopy>> = { en, es, pt };

@@ -35,6 +35,14 @@ export type CardView =
   | { readonly kind: "loading" }
   /** Nothing is connected yet: what this is, why it is safe, and one button. */
   | { readonly kind: "welcome" }
+  /** A line that was linked before is not now: when, and one button. */
+  | {
+      readonly kind: "relink";
+      readonly lastConnectedAtMs?: number;
+      readonly lastDisconnectedAtMs?: number;
+    }
+  /** The line is coming back by itself. */
+  | { readonly kind: "reconnecting"; readonly lastDisconnectedAtMs?: number }
   | {
       readonly kind: "code";
       readonly svg: string;
@@ -44,7 +52,13 @@ export type CardView =
       readonly lifetimeMs: number;
     }
   | { readonly kind: "connecting" }
-  | { readonly kind: "connected" }
+  | {
+      readonly kind: "connected";
+      /** When it linked, where the answer said. */
+      readonly sinceMs?: number;
+      /** Linked, and new conversations are paused. */
+      readonly paused?: boolean;
+    }
   | {
       readonly kind: "stopped";
       /** The codes ran out; the card stopped reading by itself; reads kept failing. */
@@ -104,6 +118,11 @@ export class PairingCardController {
   readonly clock: PairingClock;
   /** The pairing page, for a bigger screen; empty until an answer names it. */
   link = "";
+  /**
+   * An answer said this line was linked before. The card then reports on a
+   * line from start to end; it never goes back to introducing itself.
+   */
+  linkedBefore = false;
 
   private view: CardView = { kind: "loading" };
   /** A code that was really live has been on screen since the card opened or was pressed. */
@@ -146,7 +165,7 @@ export class PairingCardController {
     this.read();
   }
 
-  /** The person pressed "Connect WhatsApp" on the welcome, or "Start again". */
+  /** The person pressed "Connect WhatsApp", "Reconnect WhatsApp" or "Start again". */
   pressedStart(): void {
     this.ended = false;
     this.restarts = 0;
@@ -178,16 +197,45 @@ export class PairingCardController {
   private apply(payload: PairingCardPayload, fresh: boolean): void {
     if (fresh) this.clock.sync(payload.serverNowMs);
     this.link = payload.link;
+    if (
+      payload.lastConnectedAtMs !== undefined ||
+      payload.state === "relink" ||
+      payload.state === "reconnecting"
+    ) {
+      this.linkedBefore = true;
+    }
     switch (payload.state) {
       case "welcome":
         // Starts nothing and reads nothing by itself: the person presses.
         this.draw({ kind: "welcome" });
         return;
-      case "connected":
-        // A kept "connected" is confirmed by the read that follows it.
-        if (fresh) this.end();
-        this.draw({ kind: "connected" });
+      case "relink":
+        // The same, for a line that was linked before.
+        this.draw({ kind: "relink", ...PairingCardController.times(payload) });
         return;
+      case "reconnecting":
+        // Nothing to press: the read that follows looks for it coming back.
+        this.draw({
+          kind: "reconnecting",
+          ...(payload.lastDisconnectedAtMs
+            ? { lastDisconnectedAtMs: payload.lastDisconnectedAtMs }
+            : {}),
+        });
+        return;
+      case "connected": {
+        // A kept "connected" is confirmed by the read that follows it. That
+        // read looks at the line and nothing else, so what an earlier answer
+        // said of it (since when, and whether new chats are paused) stands.
+        if (fresh) this.end();
+        const known = this.view.kind === "connected" ? this.view : undefined;
+        const sinceMs = payload.lastConnectedAtMs ?? known?.sinceMs;
+        this.draw({
+          kind: "connected",
+          ...(sinceMs ? { sinceMs } : {}),
+          ...((payload.paused ?? known?.paused) ? { paused: true } : {}),
+        });
+        return;
+      }
       case "cannot_pair":
         this.end();
         this.draw({
@@ -197,7 +245,9 @@ export class PairingCardController {
         });
         return;
       case "connecting":
-        this.draw({ kind: "connecting" });
+        // For a line coming back by itself, an opening socket is that.
+        if (this.view.kind !== "reconnecting")
+          this.draw({ kind: "connecting" });
         if (fresh) this.readAfter(READ_WHILE_CONNECTING_MS);
         return;
       case "pairing":
@@ -233,9 +283,15 @@ export class PairingCardController {
 
   /** A fresh read found no pairing running. */
   private ranOut(): void {
-    // Behind the welcome, that is what was expected: it stays as it is.
-    if (this.view.kind === "welcome") {
+    // Behind an offer to connect, that is what was expected: it stays as it is.
+    if (this.offering()) {
       this.end();
+      return;
+    }
+    // A line coming back has no pairing either: keep looking for it.
+    if (this.view.kind === "reconnecting") {
+      if (this.stillWatching()) this.readAfter(READ_EVERY_MS);
+      else this.end();
       return;
     }
     const mayRestart =
@@ -283,8 +339,9 @@ export class PairingCardController {
     this.cancelTimer();
     if (!this.stillWatching()) {
       this.end();
-      // A welcome left open has nothing that stopped: it is still the welcome.
-      if (this.view.kind !== "welcome") {
+      // An offer left open has nothing that stopped, and neither has a line
+      // that was coming back: each stays as it is.
+      if (!this.offering() && this.view.kind !== "reconnecting") {
         this.draw({ kind: "stopped", why: "paused" });
       }
       return;
@@ -315,20 +372,38 @@ export class PairingCardController {
 
   private failed(): void {
     if (this.ended) return;
-    // The read behind a welcome only confirms it; when it fails the welcome stands.
-    if (this.view.kind === "welcome") {
+    // The read behind an offer only confirms it; when it fails the offer stands.
+    if (this.offering()) {
       this.end();
       return;
     }
     this.failures += 1;
     if (this.failures >= FAILURES_BEFORE_STOPPING) {
       this.end();
-      this.draw({ kind: "stopped", why: "trouble" });
+      // No code failed to load for a line that was coming back by itself.
+      if (this.view.kind !== "reconnecting") {
+        this.draw({ kind: "stopped", why: "trouble" });
+      }
       return;
     }
     this.readAfter(
       RETRY_AFTER_MS[Math.min(this.failures, RETRY_AFTER_MS.length) - 1],
     );
+  }
+
+  /** The times an answer gave of the line, and only those it gave. */
+  private static times(payload: PairingCardPayload): {
+    lastConnectedAtMs?: number;
+    lastDisconnectedAtMs?: number;
+  } {
+    return {
+      ...(payload.lastConnectedAtMs
+        ? { lastConnectedAtMs: payload.lastConnectedAtMs }
+        : {}),
+      ...(payload.lastDisconnectedAtMs
+        ? { lastDisconnectedAtMs: payload.lastDisconnectedAtMs }
+        : {}),
+    };
   }
 
   /** A tool result the card can act on: not an error, and carrying its part. */
@@ -341,6 +416,11 @@ export class PairingCardController {
       return null;
     }
     return readPairingCardPayload(result);
+  }
+
+  /** The card is offering to connect and waiting for a press. */
+  private offering(): boolean {
+    return this.view.kind === "welcome" || this.view.kind === "relink";
   }
 
   private showing(): Showing {

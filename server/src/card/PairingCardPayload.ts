@@ -17,8 +17,12 @@ export const CONNECT_TOOL = "whatsapp-connect-line";
 export const STATUS_TOOL = "whatsapp-connection-status";
 
 export type PairingCardState =
-  /** No line is connected and one can be paired here: the card offers to. */
+  /** No line was ever linked and one can be paired here: the card offers to. */
   | "welcome"
+  /** A line was linked before and is not now: the card says so and offers to link it again. */
+  | "relink"
+  /** The line dropped and is coming back by itself: nothing to press. */
+  | "reconnecting"
   /** A code is out. `code` says which and until when. */
   | "pairing"
   /** A phone is mid-scan, or the socket is opening: no code to show. */
@@ -29,8 +33,11 @@ export type PairingCardState =
   /** Pairing is not possible from here; `words` says why and `fixLink` where to go. */
   | "cannot_pair";
 
-/** What the card's own read of the line can find. */
-export type SightedState = Exclude<PairingCardState, "welcome">;
+/** What the card's own read of the line can find: the rest is the check's to say. */
+export type SightedState = Exclude<
+  PairingCardState,
+  "welcome" | "relink" | "reconnecting"
+>;
 
 export type PairingCardCode = {
   /** The code, drawn: one `<svg>` document. The card shows it as a picture. */
@@ -53,10 +60,22 @@ export type PairingCardPayload = {
   readonly words?: string;
   /** For `cannot_pair`: the page that fixes it. */
   readonly fixLink?: string;
+  /**
+   * When the line last linked. Its presence says the line was linked
+   * before: the card then reports on a line, where it would otherwise
+   * introduce itself.
+   */
+  readonly lastConnectedAtMs?: number;
+  /** When the line last dropped or was unlinked. */
+  readonly lastDisconnectedAtMs?: number;
+  /** For `connected`: the line is linked and new conversations are paused. */
+  readonly paused?: boolean;
 };
 
 const STATES: ReadonlySet<string> = new Set([
   "welcome",
+  "relink",
+  "reconnecting",
   "pairing",
   "connecting",
   "connected",
@@ -72,6 +91,11 @@ function record(value: unknown): Record<string, unknown> | null {
 
 function https(value: unknown): value is string {
   return typeof value === "string" && value.startsWith("https://");
+}
+
+/** A time on a clock: a whole number of milliseconds past zero. */
+function moment(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
 /**
@@ -114,5 +138,12 @@ export function readPairingCardPayload(
       : {}),
     ...(typeof found.words === "string" ? { words: found.words } : {}),
     ...(https(found.fixLink) ? { fixLink: found.fixLink } : {}),
+    ...(moment(found.lastConnectedAtMs)
+      ? { lastConnectedAtMs: found.lastConnectedAtMs }
+      : {}),
+    ...(moment(found.lastDisconnectedAtMs)
+      ? { lastDisconnectedAtMs: found.lastDisconnectedAtMs }
+      : {}),
+    ...(found.paused === true ? { paused: true } : {}),
   };
 }

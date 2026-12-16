@@ -2,6 +2,9 @@ import type { McpCard } from "@calypsohq/elephant-mcp-server/kit";
 import { drawsTheSetupCard } from "../card/CardHosts.js";
 import { STATUS_TOOL } from "../card/PairingCardPayload.js";
 import {
+  BESIDE_THE_STATUS_CARD,
+  besideTheCard,
+  type CardFace,
   connectionNextStep,
   TO_CONNECT,
   TO_CONNECT_BY_CARD,
@@ -13,7 +16,7 @@ import { type WhatsAppContext, WhatsAppTool } from "./WhatsAppTool.js";
 
 /** Said in the listing of the tool that brings the setup card, and only there. */
 export const WITH_THE_SETUP_CARD =
-  "When the setup card is shown to the user, the card says what WhatsApp Agent does, connects WhatsApp from its own button and confirms the link by itself: say `next_step` once, when there is one, and add nothing the card already says.";
+  "When the card is shown to the user, the card reports the line, connects WhatsApp from its own button and confirms the link by itself: say `next_step` once, and add nothing the card already says.";
 
 /** Shown by the card for a state this server has no sentence for. */
 const NOT_FROM_HERE =
@@ -33,8 +36,10 @@ const DESCRIPTION =
  *
  * Built with the pairing card, it is the same tool with one thing more: its
  * answer also carries the card's part, so a host that draws cards shows the
- * welcome with its Connect button, the connected line, or why this line is
- * not paired from here. The tool still starts nothing: the button does.
+ * welcome with its Connect button for a line that was never linked, a report
+ * of a line that was (not linked, linked, or coming back by itself), or why
+ * this line is not paired from here. The tool still starts nothing: the
+ * button does.
  */
 export class ConnectionStatusTool extends WhatsAppTool {
   override readonly card?: McpCard;
@@ -92,20 +97,40 @@ export class ConnectionStatusTool extends WhatsAppTool {
     const canConnectHere = Boolean(
       pairing && !facts.connected && context.canConnect,
     );
-    // The card's button can start a pairing only for a caller with a token
-    // of their own, and only a host seen drawing the welcome is told to use it.
-    const cardOffers = Boolean(this.card && canConnectHere && context.pairing);
-    const cardShown = cardOffers && drawsTheSetupCard(context.clientName);
-    const nextStep = connectionNextStep(
-      facts,
-      { pairing, channels },
-      cardShown,
-    );
-    // Beside the welcome, the next step is all there is to say. The times
-    // and the link are what an assistant recites under a card that has
-    // already said it, so they are left out there; the card has its own way
-    // to another screen, and the next step says how long ago a line dropped.
-    const told = cardShown
+    const linkedAtMs = ConnectionStatusTool.moment(facts.last_connected_at);
+    const droppedAtMs = ConnectionStatusTool.moment(facts.last_disconnected_at);
+    // The card's face for this line. Its button can start a pairing, and its
+    // own read can watch a line come back, only for a caller with a token of
+    // their own; a line that was linked before is reported on, where one
+    // that never was is introduced.
+    const ownToken = Boolean(this.card && context.pairing);
+    const face: CardFace | "cannot" = facts.connected
+      ? "connected"
+      : ownToken && state === "reconnecting"
+        ? "reconnecting"
+        : ownToken && canConnectHere
+          ? linkedAtMs
+            ? "relink"
+            : "welcome"
+          : "cannot";
+    // The words lean on the card only for a host seen drawing it. A paused
+    // line keeps the words that carry the page where it is resumed.
+    const beside =
+      this.card &&
+      face !== "cannot" &&
+      !(facts.connected && !facts.receiving_new_conversations) &&
+      drawsTheSetupCard(context.clientName)
+        ? face
+        : undefined;
+    const nextStep = beside
+      ? besideTheCard(beside)
+      : connectionNextStep(facts, { pairing, channels });
+    // Beside the card, the next step is all there is to say. The times and
+    // the link are what an assistant recites under a card that has already
+    // said it, as a table of this answer's own field names, so they are
+    // left out there: the card shows the times, in the person's own time
+    // zone, and has its own way to another screen.
+    const told = beside
       ? {
           state: facts.state,
           connected: facts.connected,
@@ -118,10 +143,12 @@ export class ConnectionStatusTool extends WhatsAppTool {
       json: {
         ...told,
         ...(nextStep ? { next_step: nextStep } : {}),
-        // For the agent, and only where the connect tool would show a code.
+        // For the agent: which tool connects, or that the card has said it.
         ...(canConnectHere
-          ? { to_connect: cardShown ? TO_CONNECT_BY_CARD : TO_CONNECT }
-          : {}),
+          ? { to_connect: beside ? TO_CONNECT_BY_CARD : TO_CONNECT }
+          : beside
+            ? { beside_the_card: BESIDE_THE_STATUS_CARD }
+            : {}),
       },
       ...(this.card
         ? new PairingAnswer(
@@ -132,19 +159,31 @@ export class ConnectionStatusTool extends WhatsAppTool {
               reconnect: pairing ?? channels,
             },
             true,
+            false,
+            linkedAtMs,
           ).forCheck(
-            facts.connected
-              ? { kind: "connected" }
-              : cardOffers
-                ? { kind: "welcome" }
-                : {
-                    kind: "cannot",
-                    words: nextStep ?? NOT_FROM_HERE,
-                    fixLink: channels,
-                  },
+            face === "connected"
+              ? {
+                  kind: face,
+                  paused: !facts.receiving_new_conversations,
+                }
+              : face === "relink" || face === "reconnecting"
+                ? { kind: face, lastDisconnectedAtMs: droppedAtMs }
+                : face === "welcome"
+                  ? { kind: face }
+                  : {
+                      kind: face,
+                      words: nextStep ?? NOT_FROM_HERE,
+                      fixLink: channels,
+                    },
           )
         : {}),
     };
+  }
+
+  /** A time the API gave, on a clock; nothing when it gave none. */
+  private static moment(value: string | null): number | undefined {
+    return (value && Date.parse(value)) || undefined;
   }
 
   private static text(value: unknown): string | null {

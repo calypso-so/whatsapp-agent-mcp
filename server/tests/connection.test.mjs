@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ago,
+  BESIDE_THE_STATUS_CARD,
+  besideTheCard,
   connectionNextStep,
   TO_CONNECT_BY_CARD,
   utcMoment,
@@ -214,89 +215,33 @@ test("a state this server does not know gets no invented step", () => {
   assert.equal(connectionNextStep({ state: null }, scan), undefined);
 });
 
-test("how long ago is said the way a person says it, and never for a time that has not come", () => {
-  const now = new Date("2026-12-16T00:00:00Z");
-  const before = (minutes) =>
-    new Date(now.getTime() - minutes * 60_000).toISOString();
-  for (const [minutes, said] of [
-    [0, "a moment ago"],
-    [1, "a moment ago"],
-    [2, "2 minutes ago"],
-    [59, "59 minutes ago"],
-    [60, "about an hour ago"],
-    [89, "about an hour ago"],
-    [90, "about 2 hours ago"],
-    [297, "about 5 hours ago"],
-    [23 * 60, "about 23 hours ago"],
-    [24 * 60, "about a day ago"],
-    [35 * 60, "about a day ago"],
-    [36 * 60, "2 days ago"],
-    [9 * 24 * 60, "9 days ago"],
-  ]) {
-    assert.equal(ago(before(minutes), now), said, String(minutes));
-  }
-  for (const absent of [null, undefined, "", "yesterday", before(-5)]) {
-    assert.equal(ago(absent, now), undefined);
-  }
-});
-
-test("beside the welcome the next step is one line that points at the card's button", () => {
-  const now = new Date("2026-12-16T00:00:00Z");
-  const fresh =
-    "Tap Connect WhatsApp in the card, then scan the code with your phone. The card turns green when you're linked.";
-  for (const state of ["not_connected", "connecting"]) {
-    assert.equal(
-      connectionNextStep(
-        { state, as_of: "2026-12-15T19:03:00Z" },
-        scan,
-        true,
-        now,
-      ),
-      fresh,
-    );
-  }
+test("under the card there is one line for each face: no date, no link and no question", () => {
   assert.equal(
-    connectionNextStep(
-      {
-        state: "disconnected",
-        last_disconnected_at: "2026-12-15T19:03:00Z",
-        as_of: "2026-12-15T19:03:00Z",
-      },
-      scan,
-      true,
-      now,
-    ),
-    "Your WhatsApp came unlinked about 5 hours ago. Tap Connect WhatsApp in the card to link it again.",
+    besideTheCard("welcome"),
+    "Tap Connect WhatsApp in the card, then scan the code with your phone. The card turns green when you're linked.",
   );
-  // No time from the API: the same line without one.
   assert.equal(
-    connectionNextStep({ state: "disconnected" }, scan, true, now),
-    "Your WhatsApp came unlinked. Tap Connect WhatsApp in the card to link it again.",
+    besideTheCard("relink"),
+    "Your WhatsApp isn't linked. Tap Reconnect WhatsApp in the card to link it again.",
   );
-  // No date, no link and no question under the card, whatever the state.
-  for (const state of ["not_connected", "connecting", "disconnected"]) {
-    const step = connectionNextStep(
-      { state, last_disconnected_at: "2026-12-15T19:03:00Z" },
-      scan,
-      true,
-      now,
-    );
-    assert.doesNotMatch(step, /UTC|https?:|\?|!|\p{Extended_Pictographic}/u);
+  assert.equal(besideTheCard("connected"), "Your WhatsApp is linked.");
+  assert.equal(
+    besideTheCard("reconnecting"),
+    "Your WhatsApp is coming back by itself. There is nothing to do.",
+  );
+  for (const face of ["welcome", "relink", "connected", "reconnecting"]) {
+    const step = besideTheCard(face);
+    assert.doesNotMatch(step, /UTC|https?:|\?|!|\d|\p{Extended_Pictographic}/u);
     assert.match(step, /\.$/);
     assert.equal(step.split(". ").length <= 2, true, step);
   }
-  // Where a scan is not the fix there is no button to point at.
-  assert.match(
-    connectionNextStep({ state: "disconnected" }, noScan, true, now),
-    /Reconnect it at/,
-  );
 });
 
 test("the agent is told to say the one line and nothing more", () => {
-  assert.match(
-    TO_CONNECT_BY_CARD,
-    /Say `next_step` as written and nothing more/,
-  );
+  for (const told of [TO_CONNECT_BY_CARD, BESIDE_THE_STATUS_CARD]) {
+    assert.match(told, /Say `next_step` as written and nothing more/);
+    assert.match(told, /table/);
+  }
   assert.match(TO_CONNECT_BY_CARD, /Do not call whatsapp-connect-line as well/);
 });
 

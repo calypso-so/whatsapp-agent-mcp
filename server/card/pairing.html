@@ -49,7 +49,8 @@
 
   /* One side says what this is and why it is safe. It never changes. */
   .about { flex: 1 1 250px; background: var(--card-surface); padding: 22px 24px 24px; display: flex; flex-direction: column; }
-  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; font-size: 14px; font-weight: 600; }
+  .brand { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 20px; font-size: 14px; font-weight: 600; }
+  .brand #product { white-space: nowrap; }
   .brand img { width: 40px; height: 40px; border-radius: 10px; image-rendering: pixelated; background: var(--card-bg); border: 1px solid var(--card-border); }
   .about h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 8px; }
   .about .tagline { font-size: 14px; line-height: 1.5; margin-bottom: 22px; }
@@ -57,6 +58,18 @@
   .point { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; }
   .point svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--card-safe); }
   .point b { display: block; font-size: 13px; font-weight: 600; line-height: 1.35; }
+  .pitch { flex: 1; display: flex; flex-direction: column; }
+
+  /* For a line that was linked before, the same side reports on it: where it stands, in a word, a sentence and two facts. */
+  .chip { margin-left: auto; flex: none; display: none; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 1; padding: 5px 9px 5px 8px; border-radius: 999px; border: 1px solid var(--card-outline); background: var(--card-bg); color: var(--card-muted); }
+  .chip i { width: 7px; height: 7px; border-radius: 50%; background: #e5484d; }
+  .chip.is-wait i { background: #f5a524; }
+  .chip.is-on i { background: #25d366; }
+  .report { display: none; }
+  .about .report h1 { font-size: 18px; line-height: 1.3; margin-bottom: 6px; }
+  .about .report .tagline { margin-bottom: 10px; }
+  .fact { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; line-height: 1.4; color: var(--card-muted); }
+  .fact svg { flex: none; width: 16px; height: 16px; }
 
   /* The other side is where things happen. */
   .stage { flex: 1 1 280px; padding: 22px 22px 20px; min-height: 380px; display: flex; flex-direction: column; border-left: 1px solid var(--card-border); }
@@ -91,9 +104,17 @@
   .tick svg { width: 28px; height: 28px; }
   .link { font-size: 12px; word-break: break-all; margin-top: 8px; text-align: center; }
 
-  /* Without the welcome side: a check of a line that is connected, or that is not paired from here. */
+  /* Without the first side: a line that is not paired from here. */
   .card.alone .about { display: none; }
   .card.alone .stage { border-left: 0; min-height: 0; }
+  /* The report: the first side carries the titles, so the second is only what is pressed or scanned, and no taller than that. */
+  .card.returning .pitch { display: none; }
+  .card.returning .report { display: block; }
+  .card.returning .chip { display: inline-flex; }
+  .card.returning .stage { min-height: 0; justify-content: center; }
+  .card.returning .view { flex: none; }
+  .card.returning #bigger { margin-top: 12px; }
+  .card.returning :is(#scanTitle, #scanPath, #connected .centre, #connected .push, #stopped .centre, #stopped .push) { display: none; }
   @media (max-width: 560px) {
     .stage { border-left: 0; border-top: 1px solid var(--card-border); }
     .card.alone .stage { border-top: 0; }
@@ -106,13 +127,21 @@
 <body>
 <div class="card alone" id="card">
   <div class="about">
-    <div class="brand"><img src="__CARD_LOGO__" alt="" /><span id="product"></span></div>
+    <div class="brand"><img src="__CARD_LOGO__" alt="" /><span id="product"></span><span class="chip" id="chip"><i></i><span id="chipText"></span></span></div>
+    <div class="report" role="status">
+      <h1 id="reportTitle">Your WhatsApp isn't linked</h1>
+      <p class="tagline" id="reportText"></p>
+      <div class="fact" id="fact0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span></span></div>
+      <div class="fact" id="fact1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span></span></div>
+    </div>
+    <div class="pitch">
     <h1 id="headline">Never leave a customer waiting.</h1>
     <p class="tagline" id="tagline"></p>
     <div class="push"></div>
     <div class="point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><div><b id="trust0"></b><p id="trust0Text"></p></div></div>
     <div class="point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><div><b id="trust1"></b><p id="trust1Text"></p></div></div>
     <div class="point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10c-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2l4-4"/></svg><div><b id="trust2"></b><p id="trust2Text"></p></div></div>
+    </div>
   </div>
 
   <div class="stage">
@@ -124,6 +153,13 @@
       <button class="primary" id="connect" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9l-5.05.9"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/></svg><span id="connectText"></span></button>
       <p class="caption" id="ready"></p>
     </div>
+
+    <div class="view" id="relink" hidden>
+      <button class="primary" id="reconnect" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9l-5.05.9"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/></svg><span id="reconnectText"></span></button>
+      <p class="caption" id="relinkCaption"></p>
+    </div>
+
+    <div class="view" id="reconnecting" role="status" hidden><div class="centre"><p id="checkingAgain"></p></div></div>
 
     <div class="view" id="loading" role="status"><div class="centre"><p id="loadingText"></p></div></div>
 

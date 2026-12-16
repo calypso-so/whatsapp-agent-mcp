@@ -25,6 +25,7 @@ const controller = new PairingCardController(
   },
   (shown) => {
     view?.setLink(controller.link);
+    view?.setReturning(controller.linkedBefore);
     view?.show(shown);
   },
 );

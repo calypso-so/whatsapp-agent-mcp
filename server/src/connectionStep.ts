@@ -53,53 +53,46 @@ export const TO_CONNECT =
   "To connect or reconnect this line, call whatsapp-connect-line when the user is present and wants to connect: it returns the code to scan. Calling whatsapp-connection-status again does not start or retry a connection.";
 
 /**
- * Said to the calling agent, never to the person, where the setup card is
- * drawn and offers to connect: the card's own button starts the pairing.
+ * Said to the calling agent, never to the person, where the card is drawn
+ * and offers to connect: the card's own button starts the pairing.
  *
- * The card is the welcome. It already says what WhatsApp Agent does and why
- * it is safe, so one line under it is all a person needs: anything more
- * repeats the card or sends them somewhere else to do the same thing.
+ * The card already says where the line stands, so one line under it is all
+ * a person needs: anything more repeats the card or sends them somewhere
+ * else to do the same thing.
  */
 export const TO_CONNECT_BY_CARD =
-  "The card shown with this answer is the welcome: it says what WhatsApp Agent does, and its Connect WhatsApp button starts the pairing and shows the code by itself. Say `next_step` as written and nothing more: do not report the state or a time, add a link or a list, or ask a question. Do not call whatsapp-connect-line as well, unless the user asks you in words to show the code.";
+  "The card shown with this answer says where the line stands, and its button starts the pairing and shows the code by itself. Say `next_step` as written and nothing more: do not report the state or a time, add a link, a list or a table, or ask a question. Do not call whatsapp-connect-line as well, unless the user asks you in words to show the code.";
 
-/** The one thing to do, where the card is drawn and offers to connect. */
-const SCAN_FROM_THE_CARD =
-  "Tap Connect WhatsApp in the card, then scan the code with your phone. The card turns green when you're linked.";
+/** The same, where the card reports a line that needs nothing pressed. */
+export const BESIDE_THE_STATUS_CARD =
+  "The card shown with this answer already reports the line's status. Say `next_step` as written and nothing more: no table, no list of fields and no time.";
 
-/** The same, for a line that was linked before. */
-const LINK_AGAIN = "Tap Connect WhatsApp in the card to link it again.";
+/** The faces of the card that the words under it can lean on. */
+export type CardFace = "welcome" | "relink" | "connected" | "reconnecting";
+
+const BESIDE_THE_CARD: Readonly<Record<CardFace, string>> = {
+  welcome:
+    "Tap Connect WhatsApp in the card, then scan the code with your phone. The card turns green when you're linked.",
+  relink:
+    "Your WhatsApp isn't linked. Tap Reconnect WhatsApp in the card to link it again.",
+  connected: "Your WhatsApp is linked.",
+  reconnecting:
+    "Your WhatsApp is coming back by itself. There is nothing to do.",
+};
 
 /**
- * "about 5 hours ago", or nothing when the API gave no time or one that has
- * not come yet. How long ago needs no time zone, and a person setting up
- * has no use for a date in UTC.
+ * The one line to say under the card, for the face it shows. No date, no
+ * link and no question: the card carries the times, in the person's own
+ * time zone, and the way to another screen.
  */
-export function ago(value: unknown, now: Date): string | undefined {
-  if (typeof value !== "string" || !value) return undefined;
-  const at = new Date(value).getTime();
-  if (Number.isNaN(at)) return undefined;
-  const minutes = Math.floor((now.getTime() - at) / 60_000);
-  if (minutes < 0) return undefined;
-  if (minutes < 2) return "a moment ago";
-  if (minutes < 60) return `${minutes} minutes ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 2) return "about an hour ago";
-  if (hours < 24) return `about ${hours} hours ago`;
-  const days = Math.round(hours / 24);
-  return days < 2 ? "about a day ago" : `${days} days ago`;
+export function besideTheCard(face: CardFace): string {
+  return BESIDE_THE_CARD[face];
 }
 
-/**
- * `cardOffers` is true where the setup card is drawn with this answer and
- * its button can start a pairing: the words then point at the button, and
- * `now` is what "ago" is counted from.
- */
+/** The words for a caller with no card to lean on. */
 export function connectionNextStep(
   connection: ConnectionMoment,
   links: ConnectionLinks,
-  cardOffers = false,
-  now: Date = new Date(),
 ): string | undefined {
   const { pairing, channels } = links;
   // The state is what the line last reported, not a live probe, so the
@@ -112,10 +105,6 @@ export function connectionNextStep(
     case "reconnecting":
       return `The line is reconnecting by itself${reported}. There is nothing to do: check again in a minute.`;
     case "disconnected": {
-      if (pairing && cardOffers) {
-        const since = ago(connection.last_disconnected_at, now);
-        return `Your WhatsApp came unlinked${since ? ` ${since}` : ""}. ${LINK_AGAIN}`;
-      }
       const droppedAt = utcMoment(connection.last_disconnected_at);
       const dropped = droppedAt
         ? `The line dropped on ${droppedAt}.`
@@ -125,14 +114,12 @@ export function connectionNextStep(
         : `${dropped} Reconnect it at ${channels}.`;
     }
     case "connecting":
-      if (pairing && cardOffers) return SCAN_FROM_THE_CARD;
       return pairing
         ? `A code is waiting to be scanned${reported}. Ask me to connect WhatsApp and I will show it here, or open the link and scan it there with the phone that has this WhatsApp.`
         : `A code is waiting to be scanned${reported}. Scan it at ${channels}.`;
     case "setup_pending":
       return `The WhatsApp Business sign-up was started and not finished. Finish it at ${channels}.`;
     case "not_connected":
-      if (pairing && cardOffers) return SCAN_FROM_THE_CARD;
       return pairing
         ? "No WhatsApp line is connected to this workspace yet, and none will be until a code is scanned. Ask me to connect it and I will show the code to scan here, or open the link and scan it there with the phone that has the WhatsApp to connect."
         : `No WhatsApp line is connected to this workspace yet. Connect one at ${channels}.`;
