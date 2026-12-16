@@ -44,6 +44,12 @@ export type CardCopy = {
   readonly startAgain: string;
   readonly cannotTitle: string;
   readonly openThePage: string;
+  /** On a phone, which cannot scan its own screen: how to go on. */
+  readonly secondScreenTitle: string;
+  readonly secondScreenText: string;
+  readonly copyTheLink: string;
+  readonly linkCopied: string;
+  readonly anotherPhone: string;
   /** The words of the report on a line that was linked before. */
   readonly report: ReportCopy;
 };
@@ -136,6 +142,12 @@ const en: CardCopy = {
   startAgain: "Start again",
   cannotTitle: "This WhatsApp can't be connected from here.",
   openThePage: "Open the page",
+  secondScreenTitle: "Link from a second screen",
+  secondScreenText:
+    "The code is scanned with the phone that has your WhatsApp, so that phone can't show it. Open this chat on a computer and connect from there, or copy the link and open it on another screen.",
+  copyTheLink: "Copy the link",
+  linkCopied: "Link copied",
+  anotherPhone: "My WhatsApp is on another phone",
   report: {
     notLinked: "Not linked",
     relinkTitle: "Your WhatsApp isn't linked",
@@ -224,6 +236,12 @@ const es: CardCopy = {
   startAgain: "Empezar de nuevo",
   cannotTitle: "Este WhatsApp no se puede conectar desde aquí.",
   openThePage: "Abrir la página",
+  secondScreenTitle: "Vincúlalo desde otra pantalla",
+  secondScreenText:
+    "El código se escanea con el teléfono que tiene tu WhatsApp, así que ese teléfono no puede mostrarlo. Abre este chat en una computadora y conéctalo desde ahí, o copia el enlace y ábrelo en otra pantalla.",
+  copyTheLink: "Copiar el enlace",
+  linkCopied: "Enlace copiado",
+  anotherPhone: "Mi WhatsApp está en otro teléfono",
   report: {
     notLinked: "Sin vincular",
     relinkTitle: "Tu WhatsApp no está vinculado",
@@ -312,6 +330,12 @@ const pt: CardCopy = {
   startAgain: "Começar de novo",
   cannotTitle: "Este WhatsApp não pode ser conectado daqui.",
   openThePage: "Abrir a página",
+  secondScreenTitle: "Conecte a partir de outra tela",
+  secondScreenText:
+    "O código é lido com o telefone que tem o seu WhatsApp, então esse telefone não pode mostrá-lo. Abra esta conversa em um computador e conecte por lá, ou copie o link e abra em outra tela.",
+  copyTheLink: "Copiar o link",
+  linkCopied: "Link copiado",
+  anotherPhone: "Meu WhatsApp está em outro telefone",
   report: {
     notLinked: "Não conectado",
     relinkTitle: "Seu WhatsApp não está conectado",

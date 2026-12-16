@@ -26,7 +26,12 @@ const result = (state, extra = {}, serverNowMs = T0) => ({
 const code = (seq, expiresAtMs, serverNowMs = T0) =>
   result("pairing", { code: { svg: SVG, seq, expiresAtMs } }, serverNowMs);
 
-function card({ watch = [], connect = [], visible = true } = {}) {
+function card({
+  watch = [],
+  connect = [],
+  visible = true,
+  phone = false,
+} = {}) {
   let now = T0;
   let seen = visible;
   const timers = [];
@@ -62,6 +67,7 @@ function card({ watch = [], connect = [], visible = true } = {}) {
         };
       },
       visible: () => seen,
+      onAPhone: () => phone,
     },
     (view) => views.push(view),
   );
@@ -675,4 +681,103 @@ test("the report has its words in each language of the product", () => {
       }
     }
   }
+});
+
+// --- on a phone, which cannot scan its own screen -----------------------------------
+
+test("on a phone, the offer to connect leads to a second screen and starts nothing", async () => {
+  for (const offer of ["welcome", "relink"]) {
+    const c = card({
+      phone: true,
+      watch: [result("stopped")],
+      connect: [(now) => code(1, now + 60_000, now)],
+    });
+    c.controller.delivered(result(offer));
+    await c.settle();
+    assert.equal(c.last().kind, offer);
+    c.controller.pressedStart();
+    await c.settle();
+    assert.deepEqual(c.last(), { kind: "second_screen" }, offer);
+    // No pairing was asked for, and nothing is read while it waits.
+    assert.equal(c.calls.includes("connect"), false);
+    assert.deepEqual(c.waiting(), []);
+    await c.pass(60 * 60_000);
+    assert.deepEqual(c.last(), { kind: "second_screen" });
+    assert.equal(c.calls.includes("connect"), false);
+  }
+});
+
+test("someone whose WhatsApp is on another phone gets the code after all", async () => {
+  const c = card({
+    phone: true,
+    watch: [(now) => code(1, T0 + 60_000, now)],
+    connect: [(now) => code(1, now + 60_000, now)],
+  });
+  c.controller.delivered(result("welcome"));
+  await c.settle();
+  c.controller.pressedStart();
+  assert.equal(c.last().kind, "second_screen");
+  c.controller.pressedAnotherPhone();
+  await c.settle();
+  assert.equal(c.last().kind, "code");
+  assert.equal(c.calls.filter((call) => call === "connect").length, 1);
+  // From here on it is a pairing like any other: the next code is drawn too.
+  await c.pass(READ_EVERY_MS);
+  assert.equal(c.last().kind, "code");
+});
+
+test("on a phone, a card that opens on a code shows no code, and reads nothing more", async () => {
+  // "Connect my WhatsApp", said in words: the pairing is already running.
+  const c = card({ phone: true, watch: [(now) => code(1, T0 + 60_000, now)] });
+  c.controller.delivered(code(1, T0 + 60_000));
+  await c.settle();
+  assert.deepEqual(
+    c.views.map((view) => view.kind),
+    ["second_screen"],
+  );
+  assert.deepEqual(c.calls, []);
+  await c.pass(5 * 60_000);
+  assert.deepEqual(c.calls, []);
+
+  // Asked for after all, the code of the pairing still running is picked up.
+  const other = card({
+    phone: true,
+    watch: [(now) => code(1, T0 + 60_000, now)],
+    connect: [(now) => code(1, T0 + 60_000, now)],
+  });
+  other.controller.delivered(code(1, T0 + 60_000));
+  other.controller.pressedAnotherPhone();
+  await other.settle();
+  assert.equal(other.last().kind, "code");
+});
+
+test("on a phone, a line that is linked, coming back or cannot pair is shown as anywhere", async () => {
+  for (const [state, kind] of [
+    ["connected", "connected"],
+    ["reconnecting", "reconnecting"],
+    ["connecting", "connecting"],
+  ]) {
+    const c = card({
+      phone: true,
+      watch: [result(state === "reconnecting" ? "stopped" : state)],
+    });
+    c.controller.delivered(result(state));
+    assert.equal(c.views[0].kind, kind, state);
+  }
+});
+
+test("on a computer nothing changes: the press starts the pairing", async () => {
+  const c = card({
+    watch: [result("stopped")],
+    connect: [(now) => code(1, now + 60_000, now)],
+  });
+  c.controller.delivered(result("welcome"));
+  await c.settle();
+  c.controller.pressedStart();
+  await c.settle();
+  assert.equal(c.last().kind, "code");
+  assert.equal(
+    c.views.some((view) => view.kind === "second_screen"),
+    false,
+  );
 });

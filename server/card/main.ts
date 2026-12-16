@@ -22,6 +22,7 @@ const controller = new PairingCardController(
       return () => clearTimeout(timer);
     },
     visible: () => document.visibilityState === "visible",
+    onAPhone: () => host.onAPhone(),
   },
   (shown) => {
     view?.setLink(controller.link);
@@ -38,6 +39,15 @@ view = new PairingView(controller.clock, {
     });
   },
   say: (text) => void host.say(text),
+  anotherPhone: () => controller.pressedAnotherPhone(),
+  copy: (url) => {
+    // A host that keeps the clipboard from a card leaves the link to be
+    // copied by hand: it is shown.
+    navigator.clipboard.writeText(url).then(
+      () => view?.linkCopied(),
+      () => view?.showLink(url),
+    );
+  },
 });
 
 let delivered = false;

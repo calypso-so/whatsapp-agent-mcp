@@ -43,6 +43,11 @@ export type CardView =
     }
   /** The line is coming back by itself. */
   | { readonly kind: "reconnecting"; readonly lastDisconnectedAtMs?: number }
+  /**
+   * The card is on a phone, which cannot scan its own screen: how to go on
+   * from a second one, in place of a code nobody could scan.
+   */
+  | { readonly kind: "second_screen" }
   | {
       readonly kind: "code";
       readonly svg: string;
@@ -96,6 +101,8 @@ export interface CardTimers {
   after(ms: number, run: () => void): () => void;
   /** False while the card is scrolled away or the tab is hidden. */
   visible(): boolean;
+  /** True when the card is on a phone: the device that would have to scan it. */
+  onAPhone(): boolean;
 }
 
 /** The server's clock, as far as the card knows it. */
@@ -137,6 +144,8 @@ export class PairingCardController {
   private hiddenSince: number | undefined;
   /** Time out of view not yet told to the server. */
   private hiddenMs = 0;
+  /** The person said their WhatsApp is on another phone than this one. */
+  private anotherPhone = false;
 
   constructor(
     private readonly host: CardHost,
@@ -167,12 +176,26 @@ export class PairingCardController {
 
   /** The person pressed "Connect WhatsApp", "Reconnect WhatsApp" or "Start again". */
   pressedStart(): void {
+    if (this.needsASecondScreen()) {
+      // Nothing is started: a code here could not be scanned.
+      this.secondScreen();
+      return;
+    }
     this.ended = false;
     this.restarts = 0;
     this.failures = 0;
     this.sawLiveCode = false;
     this.watchingSince = this.timers.now();
     this.start();
+  }
+
+  /**
+   * The person is on a phone and their WhatsApp is on another one, which can
+   * scan this screen: the code is shown after all.
+   */
+  pressedAnotherPhone(): void {
+    this.anotherPhone = true;
+    this.pressedStart();
   }
 
   /** The card went out of view: scrolled away, or its tab or app left. */
@@ -267,6 +290,12 @@ export class PairingCardController {
       // A code past its time is never drawn. The next one is a read away.
       if (this.view.kind !== "code") this.draw({ kind: "loading" });
       if (fresh) this.readAfter(1_000);
+      return;
+    }
+    if (this.needsASecondScreen()) {
+      // A pairing asked for in words is running, and its code is not shown
+      // where it cannot be scanned. It ends by itself when nobody scans.
+      this.secondScreen();
       return;
     }
     if (fresh) this.sawLiveCode = true;
@@ -420,7 +449,21 @@ export class PairingCardController {
 
   /** The card is offering to connect and waiting for a press. */
   private offering(): boolean {
-    return this.view.kind === "welcome" || this.view.kind === "relink";
+    return (
+      this.view.kind === "welcome" ||
+      this.view.kind === "relink" ||
+      this.view.kind === "second_screen"
+    );
+  }
+
+  private needsASecondScreen(): boolean {
+    return this.timers.onAPhone() && !this.anotherPhone;
+  }
+
+  /** Says how to go on from a second screen, and reads nothing until a press. */
+  private secondScreen(): void {
+    this.end();
+    this.draw({ kind: "second_screen" });
   }
 
   private showing(): Showing {

@@ -33,7 +33,12 @@ import { consoleUrl } from "../WhatsAppConsole.js";
  * answering, with the page of today. When the page changes, the fingerprint
  * it had goes on this list.
  */
-const EARLIER_FINGERPRINTS = ["b70b1978f0ff", "89a9625640e8", "c91829103159"];
+const EARLIER_FINGERPRINTS = [
+  "b70b1978f0ff",
+  "89a9625640e8",
+  "c91829103159",
+  "cf82cfa15667",
+];
 
 const address = (fingerprint: string) =>
   `ui://whatsapp/pairing-${fingerprint}.html`;

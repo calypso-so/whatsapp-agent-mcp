@@ -114,7 +114,7 @@
   .card.returning .stage { min-height: 0; justify-content: center; }
   .card.returning .view { flex: none; }
   .card.returning #bigger { margin-top: 12px; }
-  .card.returning :is(#scanTitle, #scanPath, #connected .centre, #connected .push, #stopped .centre, #stopped .push) { display: none; }
+  .card.returning :is(#scanTitle, #scanPath, #connected .centre, #connected .push, #stopped .centre, #stopped .push, #second_screen .centre, #second_screen .push) { display: none; }
   @media (max-width: 560px) {
     .stage { border-left: 0; border-top: 1px solid var(--card-border); }
     .card.alone .stage { border-top: 0; }
@@ -197,6 +197,16 @@
       <div class="push" style="min-height: 18px;"></div>
       <button class="primary" id="start" type="button"></button>
       <button id="stoppedBigger" type="button"></button>
+    </div>
+
+    <div class="view" id="second_screen" role="status" hidden>
+      <div class="centre">
+        <h2 id="secondScreenTitle">Link from a second screen</h2>
+        <p id="secondScreenText"></p>
+      </div>
+      <div class="push" style="min-height: 18px;"></div>
+      <button class="primary" id="copyLink" type="button"></button>
+      <button id="anotherPhone" type="button"></button>
     </div>
 
     <div class="view" id="cannot" role="status" hidden>

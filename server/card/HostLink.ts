@@ -3,6 +3,7 @@ import {
   applyDocumentTheme,
   applyHostStyleVariables,
 } from "@modelcontextprotocol/ext-apps";
+import { type DeviceSigns, onAPhone } from "../src/card/CardDevice.js";
 import type {
   CardHost,
   CardReport,
@@ -63,16 +64,28 @@ export class HostLink implements CardHost {
   }
 
   watch(was: Showing, report: CardReport): Promise<unknown> {
+    const { screen, touch, platform } = this.device();
     return this.reads.read(was, {
       hidden_ms: Math.min(Math.round(report.hiddenMs), MOST_HIDDEN_MS),
       failed: report.failed,
+      screen,
+      touch,
+      ...(PLATFORMS.has(platform ?? "") ? { platform } : {}),
+    });
+  }
+
+  /** The card is on the phone that would have to scan it. */
+  onAPhone(): boolean {
+    return onAPhone(this.device());
+  }
+
+  private device(): DeviceSigns {
+    return {
       // The shorter side of the device's screen tells a phone from a computer.
       screen: Math.round(Math.min(window.screen.width, window.screen.height)),
       touch: window.matchMedia("(pointer: coarse)").matches,
-      ...(PLATFORMS.has(this.platform ?? "")
-        ? { platform: this.platform }
-        : {}),
-    });
+      platform: this.platform,
+    };
   }
 
   connect(): Promise<unknown> {

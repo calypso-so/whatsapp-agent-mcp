@@ -14,6 +14,7 @@ const SECTIONS = [
   "connecting",
   "connected",
   "stopped",
+  "second_screen",
   "cannot",
 ] as const;
 
@@ -22,6 +23,7 @@ const SETUP: ReadonlySet<CardView["kind"]> = new Set([
   "welcome",
   "code",
   "connecting",
+  "second_screen",
 ]);
 
 /** The small drawings beside a fact. Constants: nothing from outside is drawn. */
@@ -54,6 +56,10 @@ export type CardPresses = {
   /** Open a page: the pairing page, or the one that fixes what stops a pairing. */
   open(url: string): void;
   say(text: string): void;
+  /** On a phone: "My WhatsApp is on another phone", which can scan this one. */
+  anotherPhone(): void;
+  /** Copy the pairing page's link, to open on a second screen. */
+  copy(url: string): void;
 };
 
 const el = <T extends HTMLElement = HTMLElement>(id: string): T =>
@@ -105,6 +111,10 @@ export class PairingView {
     el("fix").addEventListener("click", () => {
       if (this.view.kind === "cannot") presses.open(this.view.fixLink);
     });
+    el("copyLink").addEventListener("click", () => {
+      if (this.link) presses.copy(this.link);
+    });
+    el("anotherPhone").addEventListener("click", () => presses.anotherPhone());
     // Twice a second is enough for a count that drains smoothly.
     setInterval(() => this.tick(), 500);
     this.words();
@@ -115,6 +125,7 @@ export class PairingView {
     this.link = link;
     el("bigger").hidden = !link;
     el("stoppedBigger").hidden = !link;
+    el("copyLink").hidden = !link;
   }
 
   /** The line was linked before: the first side reports on it from here on. */
@@ -130,11 +141,20 @@ export class PairingView {
     this.show(this.view);
   }
 
-  /** A link the host would not open is shown, so it can still be copied. */
+  /** A link the host would not open, or could not copy, is shown, so it can still be copied by hand. */
   showLink(url: string): void {
     const shown = el("linkShown");
     shown.textContent = url;
     shown.hidden = false;
+  }
+
+  /** The link is on the clipboard: the button says so for a moment. */
+  linkCopied(): void {
+    const button = el("copyLink");
+    button.textContent = this.copy.linkCopied;
+    setTimeout(() => {
+      button.textContent = this.copy.copyTheLink;
+    }, 2_000);
   }
 
   show(view: CardView): void {
@@ -289,6 +309,14 @@ export class PairingView {
           facts: [],
         };
       }
+      case "second_screen":
+        return {
+          tone: "off",
+          word: words.notLinked,
+          title: copy.secondScreenTitle,
+          text: copy.secondScreenText,
+          facts: [],
+        };
       default:
         return undefined;
     }
@@ -364,5 +392,9 @@ export class PairingView {
     say("start", copy.startAgain);
     say("cannotTitle", copy.cannotTitle);
     say("fix", copy.openThePage);
+    say("secondScreenTitle", copy.secondScreenTitle);
+    say("secondScreenText", copy.secondScreenText);
+    say("copyLink", copy.copyTheLink);
+    say("anotherPhone", copy.anotherPhone);
   }
 }
