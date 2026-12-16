@@ -218,7 +218,7 @@ test("a state this server does not know gets no invented step", () => {
 test("under the card there is one line for each face: no date, no link and no question", () => {
   assert.equal(
     besideTheCard("welcome"),
-    "Tap Connect WhatsApp in the card, then scan the code with your phone. The card turns green when you're linked.",
+    "Your WhatsApp isn't connected yet. Tap Connect WhatsApp in the card and scan the code with your phone.",
   );
   assert.equal(
     besideTheCard("relink"),
@@ -234,6 +234,8 @@ test("under the card there is one line for each face: no date, no link and no qu
     assert.doesNotMatch(step, /UTC|https?:|\?|!|\d|\p{Extended_Pictographic}/u);
     assert.match(step, /\.$/);
     assert.equal(step.split(". ").length <= 2, true, step);
+    // It opens with where the line stands, so the assistant adds no status of its own.
+    assert.match(step, /^Your WhatsApp (isn't|is) /, face);
   }
 });
 

@@ -439,14 +439,7 @@ const check = (client) =>
   client.callTool({ name: "whatsapp-connection-status", arguments: {} });
 
 /** What the model is given beside the card, in this order, and nothing more. */
-const BESIDE_FIELDS = [
-  "state",
-  "connected",
-  "line",
-  "receiving_new_conversations",
-  "can_pair_by_qr",
-  "next_step",
-];
+const BESIDE_FIELDS = ["state", "connected", "next_step"];
 const HOUR_MS = 3_600_000;
 const ago = (ms) => new Date(Date.now() - ms).toISOString();
 
@@ -468,7 +461,7 @@ test("a line that was never linked gets the welcome, and one line under it", asy
   assert.equal(card.lastConnectedAtMs, undefined);
   assert.equal(
     textOf(result).next_step,
-    "Tap Connect WhatsApp in the card, then scan the code with your phone. The card turns green when you're linked.",
+    "Your WhatsApp isn't connected yet. Tap Connect WhatsApp in the card and scan the code with your phone.",
   );
   assert.equal(textOf(result).to_connect, TO_CONNECT_BY_CARD);
   assert.deepEqual(Object.keys(textOf(result)), [
@@ -520,6 +513,40 @@ test("a line that was linked before gets a report of it, never the welcome again
   const started = readPairingCardPayload(await start(client));
   assert.equal(started.state, "pairing");
   assert.equal(started.lastConnectedAtMs, Date.parse(linkedAt));
+  await client.close();
+});
+
+test("a line that dropped is known to have been linked, even when the time it linked was not kept", async () => {
+  const client = await connect();
+  // The API's `disconnected` is a line that was linked and needs a new scan.
+  connection = {
+    ...connection,
+    state: "disconnected",
+    last_connected_at: null,
+    last_disconnected_at: ago(4 * 24 * HOUR_MS),
+  };
+  let result = await check(client);
+  let card = readPairingCardPayload(result);
+  assert.equal(card.state, "relink");
+  assert.equal(card.lastConnectedAtMs, undefined);
+  assert.match(textOf(result).next_step, /Tap Reconnect WhatsApp in the card/);
+
+  // With no time and no such state there is nothing to tell it by: a line
+  // whose record was made anew reads as one that never linked. The runtime
+  // keeps the time across an unlink, so this is a record from before it did.
+  connection = {
+    ...connection,
+    state: "not_connected",
+    last_disconnected_at: null,
+    as_of: ago(1_000),
+  };
+  result = await check(client);
+  card = readPairingCardPayload(result);
+  assert.equal(card.state, "welcome");
+  assert.match(
+    textOf(result).next_step,
+    /^Your WhatsApp isn't connected yet\./,
+  );
   await client.close();
 });
 

@@ -61,18 +61,18 @@ export const TO_CONNECT =
  * else to do the same thing.
  */
 export const TO_CONNECT_BY_CARD =
-  "The card shown with this answer says where the line stands, and its button starts the pairing and shows the code by itself. Say `next_step` as written and nothing more: do not report the state or a time, add a link, a list or a table, or ask a question. Do not call whatsapp-connect-line as well, unless the user asks you in words to show the code.";
+  "The card shown with this answer says where the line stands, and its button starts the pairing and shows the code by itself. Say `next_step` as written and nothing more: it already says where the line stands, so add no status line of your own, no time, link, list or table, and no question. Do not call whatsapp-connect-line as well, unless the user asks you in words to show the code.";
 
 /** The same, where the card reports a line that needs nothing pressed. */
 export const BESIDE_THE_STATUS_CARD =
-  "The card shown with this answer already reports the line's status. Say `next_step` as written and nothing more: no table, no list of fields and no time.";
+  "The card shown with this answer already reports the line's status. Say `next_step` as written and nothing more: it already says where the line stands, so add no status line of your own, no table, no list of fields and no time.";
 
 /** The faces of the card that the words under it can lean on. */
 export type CardFace = "welcome" | "relink" | "connected" | "reconnecting";
 
 const BESIDE_THE_CARD: Readonly<Record<CardFace, string>> = {
   welcome:
-    "Tap Connect WhatsApp in the card, then scan the code with your phone. The card turns green when you're linked.",
+    "Your WhatsApp isn't connected yet. Tap Connect WhatsApp in the card and scan the code with your phone.",
   relink:
     "Your WhatsApp isn't linked. Tap Reconnect WhatsApp in the card to link it again.",
   connected: "Your WhatsApp is linked.",
@@ -81,9 +81,11 @@ const BESIDE_THE_CARD: Readonly<Record<CardFace, string>> = {
 };
 
 /**
- * The one line to say under the card, for the face it shows. No date, no
- * link and no question: the card carries the times, in the person's own
- * time zone, and the way to another screen.
+ * The one line to say under the card, for the face it shows. It opens with
+ * where the line stands: someone who asked how their line is gets the answer
+ * in words too, and an assistant given a line without one adds its own. No
+ * date, no link and no question: the card carries the times, in the
+ * person's own time zone, and the way to another screen.
  */
 export function besideTheCard(face: CardFace): string {
   return BESIDE_THE_CARD[face];

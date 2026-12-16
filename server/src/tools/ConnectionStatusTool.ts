@@ -98,6 +98,9 @@ export class ConnectionStatusTool extends WhatsAppTool {
       pairing && !facts.connected && context.canConnect,
     );
     const linkedAtMs = ConnectionStatusTool.moment(facts.last_connected_at);
+    // The API's `disconnected` is a line that was linked and needs a new
+    // scan, whether or not the time it linked was kept.
+    const linkedBefore = Boolean(linkedAtMs) || state === "disconnected";
     const droppedAtMs = ConnectionStatusTool.moment(facts.last_disconnected_at);
     // The card's face for this line. Its button can start a pairing, and its
     // own read can watch a line come back, only for a caller with a token of
@@ -109,7 +112,7 @@ export class ConnectionStatusTool extends WhatsAppTool {
       : ownToken && state === "reconnecting"
         ? "reconnecting"
         : ownToken && canConnectHere
-          ? linkedAtMs
+          ? linkedBefore
             ? "relink"
             : "welcome"
           : "cannot";
@@ -125,19 +128,14 @@ export class ConnectionStatusTool extends WhatsAppTool {
     const nextStep = beside
       ? besideTheCard(beside)
       : connectionNextStep(facts, { pairing, channels });
-    // Beside the card, the next step is all there is to say. The times and
-    // the link are what an assistant recites under a card that has already
-    // said it, as a table of this answer's own field names, so they are
-    // left out there: the card shows the times, in the person's own time
-    // zone, and has its own way to another screen.
+    // Beside the card, the next step is all there is to say. Every other
+    // field is something an assistant recites under a card that has already
+    // said it, as a table of this answer's own field names or as a status
+    // line of its own, so only the state is left there: the card shows the
+    // times, in the person's own time zone, and has its own way to another
+    // screen.
     const told = beside
-      ? {
-          state: facts.state,
-          connected: facts.connected,
-          line: facts.line,
-          receiving_new_conversations: facts.receiving_new_conversations,
-          can_pair_by_qr: facts.can_pair_by_qr,
-        }
+      ? { state: facts.state, connected: facts.connected }
       : { ...facts, ...(pairing ? { pairing_link: pairing } : {}) };
     return {
       json: {
