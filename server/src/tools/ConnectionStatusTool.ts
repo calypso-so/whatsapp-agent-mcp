@@ -101,10 +101,22 @@ export class ConnectionStatusTool extends WhatsAppTool {
       { pairing, channels },
       cardShown,
     );
+    // Beside the welcome, the next step is all there is to say. The times
+    // and the link are what an assistant recites under a card that has
+    // already said it, so they are left out there; the card has its own way
+    // to another screen, and the next step says how long ago a line dropped.
+    const told = cardShown
+      ? {
+          state: facts.state,
+          connected: facts.connected,
+          line: facts.line,
+          receiving_new_conversations: facts.receiving_new_conversations,
+          can_pair_by_qr: facts.can_pair_by_qr,
+        }
+      : { ...facts, ...(pairing ? { pairing_link: pairing } : {}) };
     return {
       json: {
-        ...facts,
-        ...(pairing ? { pairing_link: pairing } : {}),
+        ...told,
         ...(nextStep ? { next_step: nextStep } : {}),
         // For the agent, and only where the connect tool would show a code.
         ...(canConnectHere
