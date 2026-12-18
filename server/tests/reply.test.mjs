@@ -495,6 +495,17 @@ test("each way a send can end is told apart", async () => {
     "not_sent:busy",
   );
   assert.equal(await ends({ status: 429, body: {} }), "not_sent:limit");
+  // The console's own refusals for a token, by the word they carry.
+  const door = (status, error) => ({ status, body: { data: { error } } });
+  assert.equal(
+    await ends(door(409, "reply_window_closed")),
+    "not_sent:window_closed",
+  );
+  assert.equal(await ends(door(429, "reply_limit_reached")), "not_sent:limit");
+  assert.equal(
+    await ends(door(503, "reply_check_unavailable")),
+    "not_sent:busy",
+  );
   assert.equal(await ends({ status: 403, body: {} }), "not_sent:refused");
   // A key held with no finished send, a gateway error and no answer at all:
   // none of them proves the message did not leave.

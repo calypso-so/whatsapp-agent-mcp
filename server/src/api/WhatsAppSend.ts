@@ -35,15 +35,16 @@ export type WhatsAppSendOptions = {
 /** Shorter than the card waits, so the card hears "unconfirmed" from here. */
 const TIMEOUT_MS = 22_000;
 
-/** The runtime's own words for a refusal that sent nothing. */
-const RUNTIME_REFUSALS: Readonly<Record<string, ReplyWhy>> = {
+/** The words of a refusal that sent nothing: the runtime's, then the door's own for a token. */
+const REFUSALS: Readonly<Record<string, ReplyWhy>> = {
   personal_qr_reconnect_required: "not_linked",
   wrong_lane: "business_line",
   send_reservation_unavailable: "busy",
   no_capacity: "busy",
-  // The door's own, for a token.
-  reply_limit_reached: "limit",
   reply_window_closed: "window_closed",
+  reply_limit_reached: "limit",
+  reply_check_unavailable: "busy",
+  reply_invalid: "refused",
 };
 
 export class WhatsAppSend {
@@ -100,14 +101,8 @@ export class WhatsAppSend {
     status: number,
     body: Record<string, unknown>,
   ): ReplyWhy | undefined {
-    const error = body.error;
-    const code =
-      error && typeof error === "object"
-        ? (error as Record<string, unknown>).code
-        : (body.statusMessage ?? body.code);
-    if (typeof code === "string" && RUNTIME_REFUSALS[code]) {
-      return RUNTIME_REFUSALS[code];
-    }
+    const code = WhatsAppSend.refusalCode(body);
+    if (code && REFUSALS[code]) return REFUSALS[code];
     if (status === 429) return "limit";
     if (status === 402) return "plan";
     // Refused at the door, before the runtime was asked.
@@ -116,6 +111,21 @@ export class WhatsAppSend {
     }
     if (status === 409) return "refused";
     return undefined;
+  }
+
+  /**
+   * The refusal's own word, wherever the answer carries it: the runtime
+   * says `error.code`, the door says `data.error`.
+   */
+  private static refusalCode(
+    body: Record<string, unknown>,
+  ): string | undefined {
+    const record = (value: unknown) =>
+      value && typeof value === "object"
+        ? (value as Record<string, unknown>)
+        : {};
+    const code = record(body.error).code ?? record(body.data).error;
+    return typeof code === "string" ? code : undefined;
   }
 
   private static async json(
