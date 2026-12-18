@@ -56,7 +56,9 @@ npm run card:dev   # then open http://localhost:8767
 
 `whatsapp-draft-reply` prepares a reply to one customer and sends nothing. A host that draws cards shows the draft beside the customer's last message, in a box the person can change, with Send and Cancel. The press calls `whatsapp-send-reply`, a tool for the card alone that the model is never offered, and the reply goes out through the console's proxy with the person's own access token, as the pairing does. It needs the `whatsapp:send` scope, which a person switches on when they connect.
 
-A reply leaves at most once: the card locks on the first press, the reply's id is worked out from the chat, the customer message it answers and its words, and the draft's signed ticket is for one connection, one chat and ten minutes. A chat can be answered for 24 hours after the customer's last message. A host that draws no card gets the draft and a link to the boards, and cannot send.
+A reply leaves at most once: the card locks on the first press, the reply's id is worked out from the chat, the customer message it answers and its words, and the draft's signed ticket is for one connection, one chat and ten minutes. A chat can be answered for 24 hours after the customer's last message.
+
+A host that draws no card but can ask the person a question itself (elicitation, on the 2026-07-28 protocol) puts the draft to them in its own prompt: the question, the customer's last message, and the reply in a box they can change. The model cannot see the prompt coming and cannot answer it. The host calls the tool again with what the person did, and only an accepted reply is sent, under the same rules and the same ticket as the card's press. Such a caller is listed `whatsapp-draft-reply` as a tool that can send (`readOnlyHint: false`); every other caller is listed it as read-only, which for them it is. A host that can do neither gets the draft and a link to the boards, and cannot send.
 
 ## Logs
 

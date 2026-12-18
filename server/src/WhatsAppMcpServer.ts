@@ -12,6 +12,7 @@ import {
 import { WhatsAppPairing } from "./api/WhatsAppPairing.js";
 import { WhatsAppReads } from "./api/WhatsAppReads.js";
 import { WhatsAppSend } from "./api/WhatsAppSend.js";
+import { drawsTheReplyCard } from "./card/CardHosts.js";
 import type { NowCardRollout } from "./card/NowCardRollout.js";
 import type { PairingCardRollout } from "./card/PairingCardRollout.js";
 import { CONNECT } from "./groups.js";
@@ -55,6 +56,11 @@ export type WhatsAppMcpServerOptions = {
   readonly nowCard?: NowCardRollout;
   /** Who can reply to a customer. Absent, nobody can. */
   readonly reply?: ReplyRollout;
+  /**
+   * Whether the caller's app said, on this request, that it can put a
+   * question to the person. Absent, it cannot.
+   */
+  readonly asks?: boolean;
 };
 
 /**
@@ -73,6 +79,10 @@ export function createWhatsAppMcpServer(
   const tickets = options.reply?.offeredTo(grant, person)
     ? options.reply.tickets
     : undefined;
+  // Where the reply card is drawn the person says yes there, whatever else
+  // the app can do; its own prompt is for an app that draws none.
+  const asks =
+    Boolean(options.asks) && !drawsTheReplyCard(options.grant?.clientName);
   const instructions = preset.instructionsFor(grant);
   const server = new McpServer(
     {
@@ -83,7 +93,7 @@ export function createWhatsAppMcpServer(
     {
       capabilities: { logging: {} },
       instructions: tickets
-        ? instructionsWithReplies(instructions)
+        ? instructionsWithReplies(instructions, asks)
         : instructions,
     },
   );
@@ -92,7 +102,8 @@ export function createWhatsAppMcpServer(
   const offered = preset.toolsFor(grant);
   const withPairing = options.pairingCard?.toolsFor(team, offered) ?? offered;
   const withNow = options.nowCard?.toolsFor(withPairing) ?? withPairing;
-  const tools = options.reply?.toolsFor(withNow, grant, person) ?? withNow;
+  const tools =
+    options.reply?.toolsFor(withNow, grant, person, asks) ?? withNow;
   const context: WhatsAppContext = {
     outcomes,
     log: new ToolLogger(server, options.principal),

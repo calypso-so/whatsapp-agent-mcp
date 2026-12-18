@@ -33,9 +33,25 @@ export const READ_ONLY_PROMISE =
 export const REPLY_PROMISE =
   "It never sends a message by itself, and it never moves, assigns or closes a chat. It can prepare a reply to a customer who wrote in the last 24 hours: whatsapp-draft-reply shows the user the draft, and the reply leaves only if the user presses Send themselves. Moving, assigning and closing a chat are done on the boards at https://whatsapp.calypso.so.";
 
-/** What a caller who may reply is told: the same words, with the other promise. */
-export function instructionsWithReplies(instructions: string): string {
-  return instructions.replace(READ_ONLY_PROMISE, REPLY_PROMISE);
+/**
+ * The same promise for a caller whose app puts the draft to the person in
+ * its own prompt: there the yes is an Accept, and the call ends with it.
+ */
+export const REPLY_PROMISE_ASKED =
+  "It never sends a message by itself, and it never moves, assigns or closes a chat. It can prepare a reply to a customer who wrote in the last 24 hours: whatsapp-draft-reply puts the draft to the user in this app's own prompt, and the reply leaves only if the user accepts it there themselves. Moving, assigning and closing a chat are done on the boards at https://whatsapp.calypso.so.";
+
+/**
+ * What a caller who may reply is told: the same words, with the other
+ * promise. `asks`: their app puts the draft to the person itself.
+ */
+export function instructionsWithReplies(
+  instructions: string,
+  asks = false,
+): string {
+  return instructions.replace(
+    READ_ONLY_PROMISE,
+    asks ? REPLY_PROMISE_ASKED : REPLY_PROMISE,
+  );
 }
 
 /** Said to every caller. The promise comes before anything it can do. */

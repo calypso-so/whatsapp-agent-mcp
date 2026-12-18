@@ -7,14 +7,11 @@ import { z } from "zod";
 import {
   REPLY_SENT_KEY,
   type ReplySendPayload,
-  type ReplyWhy,
   SEND_TOOL,
 } from "../card/ReplyCardPayload.js";
 import { REPLY } from "../groups.js";
-import type { ToolOutcome } from "../notices/PairingOutcome.js";
-import { replyKey } from "../reply/ReplyKey.js";
-import { REPLY_TEXT_MAX, replyText } from "../reply/ReplyText.js";
-import { replyWindow } from "../reply/ReplyWindow.js";
+import { deliverReply } from "../reply/ReplyDelivery.js";
+import { REPLY_TEXT_MAX } from "../reply/ReplyText.js";
 import type { WhatsAppContext } from "./WhatsAppTool.js";
 
 const inputSchema = {
@@ -38,11 +35,8 @@ type SendArgs = ToolArgs<typeof inputSchema>;
  * `whatsapp-send-reply`: the person's press on Send.
  *
  * For the card alone: a host calls it for the card and never offers it to
- * the model. It sends one reply to the one customer its ticket names, and
- * only what the ticket still allows: the same connection, the same chat, the
- * same customer message, inside the 24 hours. The reply's id is worked out
- * from those and its words (`replyKey`), so a second call for the same reply
- * is answered from the runtime's record and nothing is sent twice.
+ * the model. What it may send, and that it sends at most once, is
+ * `deliverReply`'s to hold.
  *
  * It always answers, and always says which of three things happened: sent,
  * not sent and why, or not confirmed. A thrown error would leave the card
@@ -73,7 +67,7 @@ export class SendReplyTool extends McpTool<
 
   protected async run(args: SendArgs, context: WhatsAppContext) {
     const now = Date.now();
-    const ended = await this.send(args, context, now);
+    const ended = await deliverReply(args, context, now);
     context.outcomes?.record(args, ended);
     const payload: ReplySendPayload = {
       v: 1,
@@ -93,46 +87,5 @@ export class SendReplyTool extends McpTool<
       },
       forCard: { [REPLY_SENT_KEY]: payload },
     };
-  }
-
-  private async send(
-    args: SendArgs,
-    context: WhatsAppContext,
-    now: number,
-  ): Promise<Extract<ToolOutcome, { kind: `reply_${string}` }>> {
-    const no = (why: ReplyWhy) => ({ kind: "reply_not_sent", why }) as const;
-    const { replies, team } = context;
-    if (!replies || !team) return no("refused");
-    const opened = replies.tickets.open(args.ticket, now);
-    if ("refused" in opened) {
-      return no(opened.refused === "expired" ? "expired" : "refused");
-    }
-    const { draft } = opened;
-    // A ticket is for the connection it was issued to, and no other.
-    if (draft.team !== team || draft.person !== replies.person) {
-      return no("refused");
-    }
-    const text = replyText(args.text);
-    if (!text || text.length > REPLY_TEXT_MAX) return no("refused");
-    // The ticket never outlives the window; this says the real reason.
-    if (!replyWindow(draft.lastCustomerAtMs, now).open) {
-      return no("window_closed");
-    }
-    const outcome = await replies.send.reply({
-      chat: draft.chat,
-      text,
-      key: replyKey({
-        team,
-        chat: draft.chat,
-        lastCustomerAtMs: draft.lastCustomerAtMs,
-        text,
-      }),
-    });
-    if (outcome.kind === "sent") {
-      return { kind: "reply_sent", again: outcome.duplicate };
-    }
-    return outcome.kind === "not_sent"
-      ? no(outcome.why)
-      : { kind: "reply_unconfirmed" };
   }
 }

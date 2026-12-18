@@ -23,11 +23,17 @@ Call `whatsapp-draft-reply` with the chat's id (`chat`) and the reply's exact wo
 - When `state` is `draft_only`, this app has no Send button. Give the user the draft as written and the link in `boards_link`, and say they send it from there.
 - When `state` is `cannot_reply`, say `summary`: it gives the reason and where the user can still reply.
 
+Some apps draw no card but ask the user themselves, in their own prompt, whether to send the draft. There the same call waits for the user's answer and says how it ended:
+
+- `sent`, with `sent: true`: the user accepted and the reply left. Say so, with the words in `reply`, which are the reply as the user left it. Do not send it again.
+- `not_sent`: nothing left. Say `summary`: the user chose not to send it, or it gives the reason.
+- `unconfirmed`: it may or may not have left. Say `summary` and do not call the tool again for this reply.
+
 If the user wants the wording changed before sending, they can change it in the card. Call the tool again only when they ask you for a different reply.
 
 ## Never say it was sent
 
-You are not the one who sends, and you are not told when the user presses Send. Say that a draft is on screen and that nothing has been sent. If the user says they pressed Send, take their word; to check, read the chat with `whatsapp-read-messages`.
+You are not the one who sends, and you are not told when the user presses Send. Say that a draft is on screen and that nothing has been sent. If the user says they pressed Send, take their word; to check, read the chat with `whatsapp-read-messages`. The one time you say a reply was sent is when the answer itself says `sent: true`: that is the user's own yes, given in their app's prompt.
 
 ## Cite the chat
 

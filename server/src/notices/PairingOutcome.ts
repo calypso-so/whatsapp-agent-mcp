@@ -67,11 +67,16 @@ export type ToolOutcome =
       readonly state: string;
       readonly canPairByQr: boolean;
     }
-  /** A draft was prepared: shown in the card, or handed over with a link. */
-  | { readonly kind: "reply_draft"; readonly way: "card" | "link" }
+  /**
+   * A draft was prepared: shown in the card, put to the person in their
+   * app's own prompt, or handed over with a link.
+   */
+  | { readonly kind: "reply_draft"; readonly way: "card" | "prompt" | "link" }
   /** A draft was asked for a chat that cannot be answered from here. */
   | { readonly kind: "reply_cannot"; readonly why: ReplyWhy }
-  /** The person pressed Send (`whatsapp-send-reply`), and how it ended. */
+  /** The person, asked in their app's own prompt, chose not to send. */
+  | { readonly kind: "reply_declined" }
+  /** The person said yes, in the card or in their app's prompt, and how it ended. */
   | { readonly kind: "reply_sent"; readonly again: boolean }
   | { readonly kind: "reply_not_sent"; readonly why: ReplyWhy }
   | { readonly kind: "reply_unconfirmed" };
@@ -156,6 +161,14 @@ export function stateName(value: unknown, fallback: string): string {
   return name || fallback;
 }
 
+const DRAFTS: Readonly<
+  Record<Extract<ToolOutcome, { kind: "reply_draft" }>["way"], string>
+> = {
+  card: "Draft shown in the card · nothing sent",
+  prompt: "Draft put to the person in their app · nothing sent",
+  link: "Draft handed over with a link · nothing sent",
+};
+
 function said(outcome: ToolOutcome): string {
   switch (outcome.kind) {
     case "already_connected":
@@ -188,15 +201,15 @@ function said(outcome: ToolOutcome): string {
       return `Not connected · ${outcome.state} · ${fix}`;
     }
     case "reply_draft":
-      return outcome.way === "card"
-        ? "Draft shown in the card · nothing sent"
-        : "Draft handed over with a link · nothing sent";
+      return DRAFTS[outcome.way];
+    case "reply_declined":
+      return "Not sent · the person chose not to";
     case "reply_cannot":
       return `No draft · ${outcome.why}`;
     case "reply_sent":
       return outcome.again
         ? "Reply already sent · answered from the record"
-        : "Reply sent on the person's press";
+        : "Reply sent on the person's own yes";
     case "reply_not_sent":
       return `⚠️ Reply not sent · ${outcome.why}`;
     case "reply_unconfirmed":

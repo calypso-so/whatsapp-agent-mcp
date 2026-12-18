@@ -15,10 +15,17 @@ export const REPLY_ENV = "WHATSAPP_REPLY";
  * Unset, nobody: every tool list and every word is the one of the release
  * before. `on` offers the two reply tools to a person whose connection
  * carries the send scope. A project key never gets them: a key speaks for a
- * workspace, and a reply needs a person to press Send.
+ * workspace, and a reply needs a person to say yes.
+ *
+ * The draft tool is listed in one of two ways, by where that yes is said: a
+ * caller whose app puts the draft to the person itself is told the call can
+ * end in a send, and every other caller that it never does.
  */
 export class ReplyRollout {
-  private readonly tools: readonly WhatsAppAgentTool[];
+  private readonly drafts:
+    | { readonly shown: DraftReplyTool; readonly asked: DraftReplyTool }
+    | undefined;
+  private readonly send: SendReplyTool | undefined;
   private readonly earlier: readonly McpCard[];
 
   private constructor(
@@ -26,9 +33,11 @@ export class ReplyRollout {
     readonly tickets: ReplyTickets | undefined,
     card: McpCard | undefined,
   ) {
-    this.tools = card
-      ? [new DraftReplyTool(card), new SendReplyTool(card)]
-      : [];
+    this.drafts = card && {
+      shown: new DraftReplyTool(card),
+      asked: new DraftReplyTool(card, true),
+    };
+    this.send = card && new SendReplyTool(card);
     this.earlier = card instanceof ReplyCard ? card.earlier() : [];
   }
 
@@ -58,22 +67,26 @@ export class ReplyRollout {
 
   /** Whether this caller may reply: the switch, the scope and a person. */
   offeredTo(grant: GrantScopes, person: boolean): boolean {
-    return this.tools.length > 0 && person && grant.allows(REPLY);
+    return Boolean(this.send) && person && grant.allows(REPLY);
   }
 
-  /** The tools this caller is offered, given the ones they were offered before. */
+  /**
+   * The tools this caller is offered, given the ones they were offered
+   * before. `asks`: their app puts the draft to the person in its own prompt.
+   */
   toolsFor(
     offered: readonly WhatsAppAgentTool[],
     grant: GrantScopes,
     person: boolean,
+    asks = false,
   ): readonly WhatsAppAgentTool[] {
-    return this.offeredTo(grant, person)
-      ? [...offered, ...this.tools]
-      : offered;
+    const { drafts, send } = this;
+    if (!drafts || !send || !this.offeredTo(grant, person)) return offered;
+    return [...offered, asks ? drafts.asked : drafts.shown, send];
   }
 
   /** The card under the addresses it had before, for a caller who is offered it. */
   earlierCards(tools: readonly WhatsAppAgentTool[]): readonly McpCard[] {
-    return this.tools.some((tool) => tools.includes(tool)) ? this.earlier : [];
+    return this.send && tools.includes(this.send) ? this.earlier : [];
   }
 }

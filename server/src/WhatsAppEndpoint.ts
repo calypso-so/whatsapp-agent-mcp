@@ -1,5 +1,6 @@
 import {
   type BearerAuthenticator,
+  type CallerAbilities,
   type Credential,
   type McpServer,
   type RateLimiter,
@@ -58,7 +59,10 @@ export class WhatsAppEndpoint extends StatelessMcpEndpoint<
     super(options);
   }
 
-  protected async serverFor(credential: Credential): Promise<McpServer> {
+  protected async serverFor(
+    credential: Credential,
+    caller: CallerAbilities,
+  ): Promise<McpServer> {
     return createWhatsAppMcpServer({
       preset: this.preset,
       api: { apiKey: credential.apiKey, apiBaseUrl: this.options.apiBaseUrl },
@@ -71,6 +75,7 @@ export class WhatsAppEndpoint extends StatelessMcpEndpoint<
       pairingCard: this.options.pairingCard,
       nowCard: this.options.nowCard,
       reply: this.options.reply,
+      asks: caller.asks,
       ...(credential.accessToken && credential.grant?.team
         ? {
             pairing: {

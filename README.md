@@ -92,7 +92,7 @@ Disconnect any time from **API Keys** in Calypso. The connection ends with the k
 
 ## Tools
 
-Two scopes every connection has, `whatsapp:read` and `whatsapp:connect`, and a third you may switch on when you connect, `whatsapp:send`. Twelve tools: ten are marked read-only; `whatsapp-connect-line` pairs your own WhatsApp phone when you ask; and `whatsapp-draft-reply` prepares a reply to a customer who wrote in the last 24 hours. It sends nothing: the reply leaves only when you press Send in the card. In an app that draws no card you get the draft and a link to the boards.
+Two scopes every connection has, `whatsapp:read` and `whatsapp:connect`, and a third you may switch on when you connect, `whatsapp:send`. Twelve tools: ten are marked read-only; `whatsapp-connect-line` pairs your own WhatsApp phone when you ask; and `whatsapp-draft-reply` prepares a reply to a customer who wrote in the last 24 hours. It sends nothing by itself: the reply leaves only when you press Send in the card. An app that draws no card but can ask you itself shows you the draft in its own prompt, and the reply leaves only if you accept it there. In any other app you get the draft and a link to the boards.
 
 | Tool | What it returns |
 |---|---|
