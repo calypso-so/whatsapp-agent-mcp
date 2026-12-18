@@ -46,6 +46,6 @@ Cite each chat by its contact name, its board and its waiting time, as returned.
 
 ## What WhatsApp Agent does not do
 
-- It does not reply to the customers it lists. The team replies from the boards at https://whatsapp.calypso.so.
+- It does not reply to the customers it lists by itself. To answer one, draft a reply for the user to send: see the `reply-to-a-customer` skill.
 - It does not take, assign or move a waiting chat.
 - It does not list closed chats in `whatsapp-list-chats`.

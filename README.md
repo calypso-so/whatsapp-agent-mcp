@@ -6,7 +6,7 @@
 
 **An MCP server that lets Claude, ChatGPT and Cursor read your team's WhatsApp boards.**
 
-*The owl watches every board. It never messages your customers. It only reads.*
+*The owl watches every board. It never sends a message you did not press Send on.*
 
 <a href="https://glama.ai/mcp/servers/calypso-so/whatsapp-agent-mcp"><img src="https://glama.ai/mcp/servers/calypso-so/whatsapp-agent-mcp/badges/score.svg" alt="WhatsApp Agent MCP server on Glama"></a>
 <a href="https://glama.ai/mcp/connectors/io.github.calypso-so/whatsapp-agent-mcp-server"><img src="https://glama.ai/mcp/connectors/io.github.calypso-so/whatsapp-agent-mcp-server/badges/score.svg" alt="WhatsApp Agent MCP connector on Glama"></a>
@@ -51,8 +51,8 @@ Four things your AI can do once it reads the boards.
 </td>
 <td width="50%" valign="top">
 <img src="docs/screenshots/read-only.png" alt="Asked to reply to a customer, the assistant says it cannot send WhatsApp messages from here because the connection only reads, calls no tool, and points to the boards; the label reads No message sent" width="100%">
-<h3>It reads. It never sends</h3>
-There is no tool to send, reply, move, assign or close. Asked to, your AI says so and points you to the boards.
+<h3>It drafts. You press Send</h3>
+Ask for a reply and a card shows the draft beside the customer's last message. Nothing is sent until you press Send, and there is no tool to move, assign or close.
 </td>
 </tr>
 </table>
@@ -92,7 +92,7 @@ Disconnect any time from **API Keys** in Calypso. The connection ends with the k
 
 ## Tools
 
-Two scopes, `whatsapp:read` and `whatsapp:connect`, and eleven tools. Ten are marked read-only; one, `whatsapp-connect-line`, pairs your own WhatsApp phone when you ask.
+Two scopes every connection has, `whatsapp:read` and `whatsapp:connect`, and a third you may switch on when you connect, `whatsapp:send`. Twelve tools: ten are marked read-only; `whatsapp-connect-line` pairs your own WhatsApp phone when you ask; and `whatsapp-draft-reply` prepares a reply to a customer who wrote in the last 24 hours. It sends nothing: the reply leaves only when you press Send in the card. In an app that draws no card you get the draft and a link to the boards.
 
 | Tool | What it returns |
 |---|---|
@@ -107,6 +107,7 @@ Two scopes, `whatsapp:read` and `whatsapp:connect`, and eleven tools. Ten are ma
 | `whatsapp-list-follow-ups` | Planned follow-ups, by state, due time and board |
 | `whatsapp-agent-activity` | How many of the team's conversations the agent, the team, or nobody handled over a period, and the same by teammate |
 | `whatsapp-list-conversations` | A period's conversations, open and closed, by teammate, status and who answered |
+| `whatsapp-draft-reply` | A draft reply shown in a card beside the customer's last message. Nothing is sent unless you press Send |
 
 Two prompts ship with it: `whatsapp-morning-brief` and `whatsapp-get-started`.
 
@@ -138,7 +139,7 @@ server verifies the token, unseals the key ──▶ api.calypso.so/v1/whatsapp/
 
 Authentication, the stateless endpoint, the rate limiter and the tool base classes come from
 [`@calypsohq/elephant-mcp-server/kit`](https://github.com/calypso-so/elephant-mcp/tree/main/server#kit),
-the kit Calypso's MCP servers share. This repo adds the eleven tools and their wording.
+the kit Calypso's MCP servers share. This repo adds the tools and their wording.
 
 ## Run it locally
 

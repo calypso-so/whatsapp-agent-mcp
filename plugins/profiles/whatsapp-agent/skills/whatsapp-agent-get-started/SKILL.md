@@ -7,7 +7,7 @@ description: Start here when the user first connects WhatsApp Agent by Calypso o
 
 WhatsApp Agent by Calypso is the team's WhatsApp inbox inside ChatGPT. It reads the team's WhatsApp boards in Calypso: which customers are waiting for a reply, who owns each chat, what each teammate handled, what the Calypso Agent (the team's AI agent) answered by itself, and the follow-ups that are due.
 
-It never sends a message to a customer, and it never moves, assigns or closes a chat. The one thing it does for the user is show the QR code that pairs their own WhatsApp phone, when they ask.
+It never sends a message by itself, and it never moves, assigns or closes a chat. It does two things for the user besides reading: it shows the QR code that pairs their own WhatsApp phone, when they ask, and it prepares a reply to a customer, which the user sends with their own press.
 
 ## First steps
 
@@ -46,7 +46,7 @@ Name the board and the contact, and give the time of the message or the period t
 
 ## What WhatsApp Agent does not do
 
-- It does not send or reply. The team replies from the boards at https://whatsapp.calypso.so. See the `whatsapp-agent-is-read-only` skill.
+- It does not send anything by itself. It drafts a reply and the user presses Send: see the `reply-to-a-customer` skill. For what it cannot do at all, see the `whatsapp-agent-limits` skill.
 - It does not move, assign, take or close a chat, or change a board or a setting.
 - It does not take a code, a password or a phone number: the pairing code is shown, never typed.
 - It does not answer general questions about the world.

@@ -33,5 +33,5 @@ Cite the chat you are talking about: the contact name, the board it is on and th
 ## What WhatsApp Agent does not do
 
 - It does not search every closed chat by name. Closed conversations are listed by period with `whatsapp-list-conversations`.
-- It does not reply, even when the reply window is open. The team replies from the boards at https://whatsapp.calypso.so.
+- It does not reply by itself. To answer the customer, draft a reply for the user to send: see the `reply-to-a-customer` skill.
 - It does not open attachments. A photo, voice note or file is named by its kind only.

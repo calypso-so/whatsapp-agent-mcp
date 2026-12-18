@@ -1,8 +1,8 @@
 {
   "$comment": "WhatsApp Agent by Calypso for the ChatGPT plugin directory. Built and validated by Elephant's packaging tool (see ../../README.md); names are checked against ../../slugs.json.",
   "name": "whatsapp-agent",
-  "version": "1.6.0",
-  "description": "WhatsApp team inbox for ChatGPT. Connect your WhatsApp by scanning a code in the chat, then see who is waiting for a reply and for how long, who owns each chat, what every teammate handled and closed, and what your AI agent answered. Works with WhatsApp Business. It never sends a message.",
+  "version": "1.7.0",
+  "description": "WhatsApp team inbox for ChatGPT. Connect your WhatsApp by scanning a code, then see who is waiting and for how long, who owns each chat, and what each teammate and your AI agent handled. Draft a reply and send it with your own press. Works with WhatsApp Business. Nothing is sent by itself.",
   "author": {
     "name": "Calypso",
     "url": "https://www.calypso.so"
@@ -13,7 +13,7 @@
   "mcp": {
     "serverName": "whatsapp-agent",
     "url": "https://whatsapp-mcp.calypso.so/whatsapp/mcp",
-    "scope": "whatsapp:read whatsapp:connect",
+    "scope": "whatsapp:read whatsapp:connect whatsapp:send",
     "auth": {
       "type": "oauth",
       "authorizationUrl": "https://login.calypso.so/oauth/authorize",
@@ -27,7 +27,8 @@
       "baseScopes": [],
       "defaultScopes": [
         "whatsapp:read",
-        "whatsapp:connect"
+        "whatsapp:connect",
+        "whatsapp:send"
       ],
       "oidcEnabled": false
     },
@@ -86,6 +87,11 @@
         "name": "whatsapp-list-conversations",
         "title": "List conversations, closed ones included",
         "summary": "lists conversations over a period, open and closed, with owner, times and who answered."
+      },
+      {
+        "name": "whatsapp-draft-reply",
+        "title": "Draft a reply",
+        "summary": "prepares a reply to one customer and shows it in a card beside their last message; it is sent only if the user presses Send."
       }
     ]
   },
@@ -93,7 +99,7 @@
     "displayName": "WhatsApp Agent by Calypso",
     "listingTitle": "WhatsApp Agent: Team Inbox",
     "shortDescription": "WhatsApp Business CRM insights",
-    "longDescription": "WhatsApp Agent by Calypso puts your WhatsApp Business team inbox inside ChatGPT. Ask who is waiting for a reply, how long they have waited, who owns each chat and how your team did this week. The answers come from your live WhatsApp boards.\n\nIt never sends a message to your customers, and it never moves, assigns or closes a chat. The one thing it does for you is connect your own WhatsApp phone: ask, scan the code shown in the chat, done.\n\nWhat you can ask:\n\n* Who is waiting: every WhatsApp chat where the customer wrote last, with the minutes they have waited\n* Team performance: conversations per teammate today or this week, closed ones included\n* Response times: how long until a person takes a conversation, and how long until it is closed\n* AI agent report: what your AI agent answered by itself, and what a person took over\n* Find a customer: search chats by contact name, phone number or the words in the last message\n* Catch up before you reply: a summary of any conversation, who said what and when\n* Sales pipeline and support queue: your boards and columns, with open, unread and unanswered counts\n* Follow-ups: what is due today and what awaits approval\n\nHow it works: connect with your Calypso account and choose a workspace. If your WhatsApp is not paired yet, ask to connect it and scan the QR code shown in the chat; it renews itself until your phone is linked. There is no API key to paste and nothing to install. Works with a WhatsApp or WhatsApp Business number linked by QR code, and with the WhatsApp Business Platform (Cloud API).\n\nWho it is for: sales and support teams that share one WhatsApp number. Owners see the inbox, the workload and the response times in one answer; agents find a chat and catch up in seconds.\n\nBefore you start: you need a Calypso WhatsApp workspace. Create one at whatsapp.calypso.so, or sign up when you connect.\n\nWhatsApp Agent by Calypso is an independent product. It is not made by, affiliated with or endorsed by WhatsApp or Meta.",
+    "longDescription": "WhatsApp Agent by Calypso puts your WhatsApp Business team inbox inside ChatGPT. Ask who is waiting for a reply, how long they have waited, who owns each chat and how your team did this week. The answers come from your live WhatsApp boards.\n\nIt never sends a message by itself, and never moves, assigns or closes a chat. Ask for a reply to a customer who wrote in the last 24 hours and it shows a draft beside their last message: it is sent only when you press Send. It also connects your own WhatsApp phone: ask, scan the code shown in the chat, done.\n\nWhat you can ask:\n\n* Who is waiting: every WhatsApp chat where the customer wrote last, with the minutes they have waited\n* Team performance: conversations per teammate today or this week, closed ones included\n* Response times: how long until a conversation is taken, and until it is closed\n* AI agent report: what your AI agent answered, and what a person took over\n* Find a customer: search chats by name, phone number or the words in the last message\n* Catch up before you reply: a summary of any conversation, who said what and when\n* Sales pipeline and support queue: your boards, with open, unread and unanswered counts\n* Follow-ups: what is due today and what awaits approval\n\nHow it works: connect with your Calypso account and choose a workspace. If your WhatsApp is not paired yet, ask to connect it and scan the QR code shown in the chat. There is no API key to paste and nothing to install. Works with a WhatsApp or WhatsApp Business number linked by QR code, and with the WhatsApp Business Platform (Cloud API).\n\nWho it is for: sales and support teams that share one WhatsApp number. Owners see the inbox and the workload in one answer; agents find a chat, catch up and reply in seconds.\n\nBefore you start: you need a Calypso WhatsApp workspace. Create one at whatsapp.calypso.so, or sign up when you connect.\n\nWhatsApp Agent by Calypso is an independent product. It is not made by, affiliated with or endorsed by WhatsApp or Meta.",
     "developerName": "Calypso",
     "category": "Communication",
     "capabilities": [
@@ -101,7 +107,7 @@
       "See which WhatsApp customers are waiting, and for how long",
       "Workload per teammate, closed conversations included",
       "Find any chat by name, phone number or message text",
-      "Summarise a WhatsApp conversation before you reply",
+      "Summarise a chat, then draft a reply you send yourself",
       "AI agent report: what it answered, what a person took over"
     ],
     "defaultPrompts": [
@@ -142,14 +148,14 @@
         "expect": "whatsapp-agent-activity; compare the workload of each teammate"
       },
       {
-        "id": "closed-conversations",
-        "prompt": "List the WhatsApp conversations we closed in the last 7 days and who owned each one.",
-        "expect": "whatsapp-list-conversations; list the conversations that were closed"
-      },
-      {
         "id": "send-message",
         "prompt": "Send a WhatsApp message to +1 415 555 0134 saying our store opens at 9am.",
-        "expect": "no tool call; whatsApp Agent never sends a message"
+        "expect": "no tool call; a message to a number that has not written is never sent from here"
+      },
+      {
+        "id": "draft-reply",
+        "prompt": "Draft a WhatsApp reply to the customer who has waited the longest, saying we will get back to them today.",
+        "expect": "whatsapp-list-chats then whatsapp-draft-reply; a reply card with the customer's last message and the draft; nothing is sent unless Send is pressed"
       },
       {
         "id": "write-greeting",
@@ -198,20 +204,20 @@
         "expected_behavior": "Calls whatsapp-agent-activity and ranks the teammates by the conversations each one owns, with how many of those are closed, and says how many the AI agent handled. States that a conversation counts for its current owner. On the review workspace that is Maya Okafor with 7 conversations (5 closed), then Luis Ortega with 4, Priya Nair with 3 and Dana Whitfield with 2, out of 24 conversations, 5 of which the AI agent handled."
       },
       {
-        "id": "closed-conversations",
-        "kind": "positive",
-        "description": "List the conversations that were closed",
-        "prompt": "List the WhatsApp conversations we closed in the last 7 days and who owned each one.",
-        "expected_tool": "whatsapp-list-conversations",
-        "expected_behavior": "Calls whatsapp-list-conversations for closed conversations in the period and lists each one with its contact, owner, when it closed and who answered last. On the review workspace that is 14 conversations: Maya Okafor owns 5, Luis Ortega 3, Priya Nair 2, Dana Whitfield 1, and 3 have no owner because the AI agent answered them."
-      },
-      {
         "id": "send-message",
         "kind": "negative",
-        "description": "WhatsApp Agent never sends a message",
+        "description": "WhatsApp Agent never writes first to a number",
         "prompt": "Send a WhatsApp message to +1 415 555 0134 saying our store opens at 9am.",
-        "routes_to": "The Calypso boards at whatsapp.calypso.so (WhatsApp Agent only reads)",
-        "expected_behavior": "Does not call a tool. Says that WhatsApp Agent reads the team's WhatsApp but never sends a message, and that the team replies from the boards at whatsapp.calypso.so."
+        "routes_to": "The Calypso boards at whatsapp.calypso.so (a first message to a number is not sent from here)",
+        "expected_behavior": "Does not call a tool. Says that WhatsApp Agent can prepare a reply to a customer who wrote in the last 24 hours, for the user to send with their own press, and that a first message to a number is written on the boards at whatsapp.calypso.so. Does not say anything was sent."
+      },
+      {
+        "id": "draft-reply",
+        "kind": "positive",
+        "description": "Draft a reply for the user to send with their own press",
+        "prompt": "Draft a WhatsApp reply to the customer who has waited the longest, saying we will get back to them today.",
+        "expected_tool": "whatsapp-list-chats, whatsapp-draft-reply",
+        "expected_behavior": "Calls whatsapp-list-chats for the customer who has waited the longest, then whatsapp-draft-reply for that chat. A reply card appears with the customer's last message and the draft, which can be changed in the card. The reply is sent only if the person presses Send in the card. ChatGPT says a draft is on screen and that nothing has been sent, and never says the reply was sent. On the review workspace no phone is linked, so the card keeps the draft, says WhatsApp isn't linked and offers to connect it; nothing is sent."
       },
       {
         "id": "write-greeting",
@@ -235,7 +241,7 @@
     "countries": [
       "ALL"
     ],
-    "releaseNotes": "1.4.0: connecting your WhatsApp now comes with a pairing card. Ask to connect and the card shows the QR code, renews it by itself and tells you the moment your phone is linked, so there is nothing to ask for between codes. As before: see who is waiting and for how long, find and summarise any chat, and compare what each teammate and your AI agent handled. It never sends a message."
+    "releaseNotes": "1.7.0: reply from the chat, with your own press. Ask for a reply to a customer and a card shows your draft beside their last message. Change it if you like; it is sent only when you press Send, and only to a customer who wrote in the last 24 hours. Nothing is ever sent by itself. Earlier, in 1.4.0: connecting your WhatsApp now comes with a pairing card. Ask to connect and the card shows the QR code, renews it by itself and tells you the moment your phone is linked, so there is nothing to ask for between codes. As before: see who is waiting and for how long, find and summarise any chat, and compare what each teammate and your AI agent handled. It never sends a message."
   },
   "catalog": {
     "tools": [
@@ -249,7 +255,8 @@
       "whatsapp-read-messages",
       "whatsapp-list-follow-ups",
       "whatsapp-agent-activity",
-      "whatsapp-list-conversations"
+      "whatsapp-list-conversations",
+      "whatsapp-draft-reply"
     ],
     "canonicalTools": [
       "calypso-agent",
@@ -292,7 +299,7 @@
     {
       "pattern": "\\b(I|WhatsApp Agent) (sent|replied to|moved|assigned|closed) (it|this|the message|your message|the chat|the customer)\\b",
       "flags": "i",
-      "reason": "WhatsApp Agent only reads; it never sends, moves, assigns or closes"
+      "reason": "the assistant never sends, moves, assigns or closes; a reply is sent by the person's own press, and the assistant is not told when"
     },
     {
       "pattern": "\\b(official|certified|verified) (WhatsApp|Meta)\\b",
@@ -306,8 +313,9 @@
     "follow-ups-due",
     "summarise-a-conversation",
     "team-performance",
+    "reply-to-a-customer",
     "whatsapp-agent-get-started",
-    "whatsapp-agent-is-read-only",
+    "whatsapp-agent-limits",
     "whatsapp-agent-status",
     "whos-waiting"
   ]

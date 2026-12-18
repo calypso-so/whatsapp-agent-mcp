@@ -42,6 +42,6 @@ Cite what you report: name the contact and give the time of each message you rel
 
 ## What WhatsApp Agent does not do
 
-- It does not send the reply. Offer to draft one for the user to send from the boards at https://whatsapp.calypso.so.
+- It does not send the reply. Offer to draft one: `whatsapp-draft-reply` shows it to the user, who sends it with their own press. See the `reply-to-a-customer` skill.
 - It does not read images, voice notes, videos or documents.
 - It does not read chats from another workspace than the one the user connected.
