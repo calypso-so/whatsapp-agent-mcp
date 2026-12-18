@@ -11,6 +11,7 @@ import type { NowCardRollout } from "./card/NowCardRollout.js";
 import type { PairingCardRollout } from "./card/PairingCardRollout.js";
 import type { ToolCallLine } from "./notices/ToolCallLine.js";
 import type { WhatsAppAgentTool } from "./preset.js";
+import type { ReplyRollout } from "./reply/ReplyRollout.js";
 import {
   createWhatsAppMcpServer,
   type PackageInfo,
@@ -36,6 +37,8 @@ export type WhatsAppEndpointOptions = {
   readonly pairingCard?: PairingCardRollout;
   /** Who gets the "right now" card; absent, nobody does. */
   readonly nowCard?: NowCardRollout;
+  /** Who can reply to a customer; absent, nobody can. */
+  readonly reply?: ReplyRollout;
   /** Also answer the 2026-07-28 protocol; off unless said. */
   readonly newProtocol?: boolean;
 };
@@ -67,6 +70,7 @@ export class WhatsAppEndpoint extends StatelessMcpEndpoint<
       toolLine: this.options.toolLine,
       pairingCard: this.options.pairingCard,
       nowCard: this.options.nowCard,
+      reply: this.options.reply,
       ...(credential.accessToken && credential.grant?.team
         ? {
             pairing: {

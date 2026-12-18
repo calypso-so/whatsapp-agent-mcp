@@ -50,6 +50,21 @@ export function drawsTheNowCard(
   return named(env[NOW_CARD_HOSTS_ENV], clientName);
 }
 
+/** The env name that lists the hosts where a reply is confirmed in the card. */
+export const REPLY_HOSTS_ENV = "WHATSAPP_REPLY_HOSTS";
+
+/**
+ * Whether a host draws the reply card, so the person can press Send there.
+ * The same caution as for the other cards, and here it decides more than
+ * words: a host that is not named is never told a draft is on screen.
+ */
+export function drawsTheReplyCard(
+  clientName: string | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return named(env[REPLY_HOSTS_ENV], clientName);
+}
+
 /** A host's name is on a comma-separated list. */
 function named(
   list: string | undefined,

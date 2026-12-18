@@ -20,6 +20,7 @@ import {
 import { NowCardRollout } from "../dist/card/NowCardRollout.js";
 import { PairingCardRollout } from "../dist/card/PairingCardRollout.js";
 import { WHATSAPP_AGENT } from "../dist/preset.js";
+import { ReplyRollout } from "../dist/reply/ReplyRollout.js";
 import { createWhatsAppMcpServer } from "../dist/WhatsAppMcpServer.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -27,6 +28,7 @@ const PORT = Number(process.env.PORT ?? 8767);
 // The stand-in host draws the welcome, so it is told to use the card's button.
 process.env.WHATSAPP_SETUP_CARD_HOSTS = "ChatGPT";
 process.env.WHATSAPP_NOW_CARD_HOSTS = "ChatGPT";
+process.env.WHATSAPP_REPLY_HOSTS = "ChatGPT";
 const TEAM = "dev-team";
 const MINUTE_MS = 60_000;
 
@@ -45,6 +47,16 @@ const WAITING = [
   ["John Smith", 3, "nobody", "Do you open on Sundays?"],
   ["Paula Diaz", 2, "Ana", "Gracias!"],
 ];
+
+/**
+ * The made-up chat a reply is drafted for, and how the made-up console
+ * answers the press. `chat`: "open", "closing" (40 minutes left), "closed",
+ * "group" or "business". `ends`: "sent", "slow", "lost", "unlinked" or "limit".
+ */
+const reply = { chat: "open", ends: "sent" };
+/** The keys the made-up console has sent, as the real runtime remembers them. */
+const sentKeys = new Set();
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The made-up runtime: one line, codes of 60 s then 20 s, six in all. */
 const runtime = {
@@ -157,6 +169,58 @@ globalThis.fetch = async (url, init) => {
       open_now: linked ? true : null,
     });
   }
+  if (pathname.endsWith("/whatsapp/chats/dev-reply")) {
+    const agoMs =
+      { closing: 23 * 60 + 20, closed: 48 * 60 }[reply.chat] * MINUTE_MS ||
+      14 * MINUTE_MS;
+    const at = new Date(Date.now() - agoMs).toISOString();
+    const last =
+      "Hi, what time do you open tomorrow? I'd like to come by before work.";
+    return Response.json({
+      chat: {
+        chat: "dev-reply",
+        contact: "Ana Torres",
+        phone: null,
+        board: "Sales",
+        column: "New",
+        owner: "nobody",
+        waiting_minutes: Math.round(agoMs / MINUTE_MS),
+        unread: 1,
+        last_message: last,
+        last_activity: at,
+        group: reply.chat === "group",
+      },
+      reply_window: {
+        applies: reply.chat === "business",
+        open: true,
+        closes_at: null,
+      },
+      recent_messages: [
+        { sender: "customer", at, text: last, attachment: null },
+      ],
+      follow_ups: [],
+    });
+  }
+  if (pathname.endsWith("/messages/send")) {
+    const { idempotency_key: key } = JSON.parse(init.body);
+    if (sentKeys.has(key)) {
+      return Response.json({ sent: true, duplicate: true });
+    }
+    if (reply.ends === "unlinked") {
+      return Response.json(
+        { error: { code: "personal_qr_reconnect_required" } },
+        { status: 409 },
+      );
+    }
+    if (reply.ends === "limit") return Response.json({}, { status: 429 });
+    if (reply.ends === "lost") {
+      await wait(14_000);
+      throw new Error("the made-up console did not answer");
+    }
+    await wait(reply.ends === "slow" ? 14_000 : 900);
+    sentKeys.add(key);
+    return Response.json({ sent: true, messageId: "dev-message" });
+  }
   if (pathname.endsWith("/whatsapp/chats")) {
     const total = { some: 3, many: 12, none: 0, unlinked: 0 }[waiting];
     const limit = Number(searchParams.get("limit")) || 25;
@@ -195,6 +259,11 @@ const rollout = PairingCardRollout.fromEnv({
   WHATSAPP_PAIRING_CARD_TEAMS: TEAM,
 });
 const nowCard = NowCardRollout.fromEnv({ WHATSAPP_NOW_CARD: "on" });
+const replies = ReplyRollout.fromEnv({
+  WHATSAPP_REPLY: "on",
+  WHATSAPP_REPLY_TICKET_SECRET: "a-made-up-secret-for-this-machine-only",
+});
+const SCOPES = ["whatsapp:read", "whatsapp:connect", "whatsapp:send"];
 
 /**
  * The real endpoint, as production serves it, for one made-up caller: the
@@ -210,7 +279,7 @@ class DevEndpoint extends StatelessMcpEndpoint {
       },
       packageInfo: { name: "whatsapp-agent-dev", version: "dev" },
       principal: "grant:dev",
-      scopes: ["whatsapp:read", "whatsapp:connect"],
+      scopes: SCOPES,
       // Named as the host whose words are being tried: one seen drawing the card.
       grant: { id: "dev", team: TEAM, clientName: "ChatGPT" },
       pairing: {
@@ -220,6 +289,7 @@ class DevEndpoint extends StatelessMcpEndpoint {
       },
       pairingCard: rollout,
       nowCard,
+      reply: replies,
       toolLine: {
         record: (call, found) =>
           console.log(
@@ -239,7 +309,7 @@ const endpoint = new DevEndpoint({
   authenticator: {
     authenticate: async () => ({
       principal: "grant:dev",
-      scopes: ["whatsapp:read", "whatsapp:connect"],
+      scopes: SCOPES,
     }),
   },
   limiter: new RateLimiter(100_000),
@@ -274,6 +344,12 @@ createServer(async (req, res) => {
     else if (req.method === "POST" && pathname === "/dev/waiting") {
       const is = searchParams.get("is");
       waiting = ["many", "none", "unlinked"].includes(is) ? is : "some";
+    } else if (req.method === "POST" && pathname === "/dev/reply") {
+      reply.chat = searchParams.get("chat") ?? reply.chat;
+      reply.ends = searchParams.get("ends") ?? reply.ends;
+      // A reply needs a linked line: the made-up one is linked for it.
+      runtime.connected = true;
+      runtime.connectedAt ||= Date.now();
     } else if (req.method === "POST" && pathname === "/dev/line") {
       const was = searchParams.get("was");
       history = ["before", "back"].includes(was) ? was : "never";

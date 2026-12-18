@@ -46,7 +46,11 @@ type Line = {
  * for every read between, `card_read` with what it found (`saw`), what the
  * card had on screen (`was`) and, with a code, which one and what it had
  * left, and either with what the card said of itself (time out of view,
- * failed reads, the device); every other tool says `ok` or `error`. A call that failed says
+ * failed reads, the device); a reply says whether a draft was shown
+ * (`reply_draft_card`, `reply_draft_link`, `reply_cannot` with the reason)
+ * and how a press ended (`reply_sent`, `reply_sent_again`, `reply_not_sent`
+ * with the reason, `reply_unconfirmed`), never its words or its ticket;
+ * every other tool says `ok` or `error`. A call that failed says
  * `error`, whatever it had found before it failed.
  *
  * The same rule as the operator post (`PairingOutcome.ts`): only states,
@@ -110,6 +114,13 @@ function said(found: ToolOutcome): Pick<Line, "outcome"> & Partial<Line> {
         ...(found.leftMs === undefined ? {} : { left_ms: found.leftMs }),
         ...about(found.card),
       };
+    case "reply_cannot":
+    case "reply_not_sent":
+      return { outcome: found.kind, reason: found.why };
+    case "reply_draft":
+      return { outcome: `reply_draft_${found.way}` };
+    case "reply_sent":
+      return { outcome: found.again ? "reply_sent_again" : "reply_sent" };
     default:
       return { outcome: found.kind };
   }

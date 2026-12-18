@@ -1,5 +1,6 @@
 import type { UsageField } from "@calypsohq/elephant-mcp-server/kit";
 import type { PairingRefusal } from "../api/WhatsAppPairing.js";
+import type { ReplyWhy } from "../card/ReplyCardPayload.js";
 import { MAX_CODES } from "../pairing/PairingStep.js";
 
 /**
@@ -65,7 +66,15 @@ export type ToolOutcome =
       readonly connected: boolean;
       readonly state: string;
       readonly canPairByQr: boolean;
-    };
+    }
+  /** A draft was prepared: shown in the card, or handed over with a link. */
+  | { readonly kind: "reply_draft"; readonly way: "card" | "link" }
+  /** A draft was asked for a chat that cannot be answered from here. */
+  | { readonly kind: "reply_cannot"; readonly why: ReplyWhy }
+  /** The person pressed Send (`whatsapp-send-reply`), and how it ended. */
+  | { readonly kind: "reply_sent"; readonly again: boolean }
+  | { readonly kind: "reply_not_sent"; readonly why: ReplyWhy }
+  | { readonly kind: "reply_unconfirmed" };
 
 /** The key a call's outcome travels under, beside the caller's own inputs. */
 export const OUTCOME: unique symbol = Symbol("whatsapp.outcome");
@@ -178,14 +187,33 @@ function said(outcome: ToolOutcome): string {
       const fix = outcome.canPairByQr ? "scan needed" : "managed in Channels";
       return `Not connected · ${outcome.state} · ${fix}`;
     }
+    case "reply_draft":
+      return outcome.way === "card"
+        ? "Draft shown in the card · nothing sent"
+        : "Draft handed over with a link · nothing sent";
+    case "reply_cannot":
+      return `No draft · ${outcome.why}`;
+    case "reply_sent":
+      return outcome.again
+        ? "Reply already sent · answered from the record"
+        : "Reply sent on the person's press";
+    case "reply_not_sent":
+      return `⚠️ Reply not sent · ${outcome.why}`;
+    case "reply_unconfirmed":
+      return "⚠️ Reply not confirmed · it may or may not have left";
   }
+}
+
+function label(outcome: ToolOutcome): string {
+  if (outcome.kind === "connection") return "Connection";
+  return outcome.kind.startsWith("reply_") ? "Reply" : "Pairing";
 }
 
 /** The post's fields for an outcome: what happened, then the line's state before the tool acted. */
 export function outcomeFields(outcome: ToolOutcome): UsageField[] {
   const fields: UsageField[] = [
     {
-      label: outcome.kind === "connection" ? "Connection" : "Pairing",
+      label: label(outcome),
       value: said(outcome),
     },
   ];

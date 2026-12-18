@@ -5,8 +5,10 @@ import {
 } from "@calypsohq/elephant-mcp-server/kit";
 import type { WhatsAppPairing } from "../api/WhatsAppPairing.js";
 import type { WhatsAppReads } from "../api/WhatsAppReads.js";
+import type { WhatsAppSend } from "../api/WhatsAppSend.js";
 import { READ } from "../groups.js";
 import type { ToolOutcomes } from "../notices/PairingOutcome.js";
+import type { ReplyTickets } from "../reply/ReplyTicket.js";
 
 /**
  * What every tool is handed for one request: a logger, the caller's reads,
@@ -31,6 +33,16 @@ export type WhatsAppContext = {
   readonly team?: string;
   /** Where a connection tool leaves what it found, for the operator channel. */
   readonly outcomes?: ToolOutcomes;
+  /**
+   * What a reply needs, for a person whose connection may send one: the
+   * door it leaves through, the signer of its ticket and the caller's safe
+   * label, which a ticket is tied to. Absent, nothing is drafted or sent.
+   */
+  readonly replies?: {
+    readonly send: WhatsAppSend;
+    readonly tickets: ReplyTickets;
+    readonly person: string;
+  };
 };
 
 /**

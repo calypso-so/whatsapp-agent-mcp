@@ -12,6 +12,7 @@ const server = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CARDS = [
   { name: "pairing", page: "pairing.html", entry: "main.ts" },
   { name: "right now", page: "now.html", entry: "now.ts" },
+  { name: "reply", page: "reply.html", entry: "reply.ts" },
 ];
 
 const logo = `data:image/png;base64,${readFileSync(

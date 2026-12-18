@@ -17,6 +17,7 @@ import type { GlamaClaim } from "./GlamaClaim.js";
 import { ToolCallLine } from "./notices/ToolCallLine.js";
 import { summarizeWhatsAppArgs } from "./notices/WhatsAppUsageSummary.js";
 import { WHATSAPP_AGENT } from "./preset.js";
+import { ReplyRollout } from "./reply/ReplyRollout.js";
 import { WhatsAppEndpoint } from "./WhatsAppEndpoint.js";
 import { WhatsAppHttpServer } from "./WhatsAppHttpServer.js";
 import type { PackageInfo } from "./WhatsAppMcpServer.js";
@@ -42,6 +43,9 @@ export function composeWhatsAppServer(
   // WHATSAPP_NOW_CARD=on: the overview brings the "right now" card. Unset,
   // the overview is the tool of the release before the card.
   nowCard: NowCardRollout = NowCardRollout.fromEnv(process.env),
+  // WHATSAPP_REPLY=on: a person whose connection carries the send scope can
+  // reply to a customer, with their own press. Unset, nobody can.
+  reply: ReplyRollout = ReplyRollout.fromEnv(process.env),
 ): HttpServer {
   const metadata = new ProtectedResourceMetadata(
     config.publicBaseUrl,
@@ -90,6 +94,7 @@ export function composeWhatsAppServer(
         toolLine: new ToolCallLine(),
         pairingCard,
         nowCard,
+        reply,
         // WHATSAPP_NEW_PROTOCOL=on also answers the 2026-07-28 protocol.
         newProtocol: config.newProtocol,
       }),

@@ -60,8 +60,22 @@ test("every element the right-now card's code asks for is in its page", () => {
   );
 });
 
+test("every element the reply card's code asks for is in its page", () => {
+  const named = idsNamedBy(source("ReplyView.ts"));
+  assert.ok(named.size > 20, `only ${named.size} ids were read from the code`);
+  const there = idsIn(source("reply.html"));
+  assert.deepEqual(
+    [...named].filter((id) => !there.includes(id)),
+    [],
+  );
+});
+
 test("no id is in a page twice", () => {
-  for (const ids of [inPage, idsIn(source("now.html"))]) {
+  for (const ids of [
+    inPage,
+    idsIn(source("now.html")),
+    idsIn(source("reply.html")),
+  ]) {
     assert.deepEqual(
       ids.filter((id, at) => ids.indexOf(id) !== at),
       [],

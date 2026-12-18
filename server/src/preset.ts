@@ -18,13 +18,30 @@ import { OverviewTool } from "./tools/OverviewTool.js";
 import { ReadMessagesTool } from "./tools/ReadMessagesTool.js";
 import type { WhatsAppContext } from "./tools/WhatsAppTool.js";
 
-/** Any tool of this server: the ten that read, and the one that pairs a phone. */
+/** Any tool of this server: the ones that read, the one that pairs a phone, and the two of a reply. */
 export type WhatsAppAgentTool = McpTool<WhatsAppContext>;
+
+/** The promise of a connection that only reads. */
+export const READ_ONLY_PROMISE =
+  "It never messages your customers, and it never moves, assigns or closes a chat: it only reads. When the user asks to send, reply, move, assign or close, do not call any tool, not even to find the chat: say this connection cannot and that they do it on the boards at https://whatsapp.calypso.so.";
+
+/**
+ * The promise of a connection that may reply: it still sends nothing by
+ * itself. Said in place of the read-only one, and only to a caller who is
+ * offered the reply tools.
+ */
+export const REPLY_PROMISE =
+  "It never sends a message by itself, and it never moves, assigns or closes a chat. It can prepare a reply to a customer who wrote in the last 24 hours: whatsapp-draft-reply shows the user the draft, and the reply leaves only if the user presses Send themselves. Moving, assigning and closing a chat are done on the boards at https://whatsapp.calypso.so.";
+
+/** What a caller who may reply is told: the same words, with the other promise. */
+export function instructionsWithReplies(instructions: string): string {
+  return instructions.replace(READ_ONLY_PROMISE, REPLY_PROMISE);
+}
 
 /** Said to every caller. The promise comes before anything it can do. */
 export const INSTRUCTIONS = [
   "WhatsApp Agent by Calypso reads this team's WhatsApp boards: the chats waiting for a reply, who owns each one, what the Calypso Agent handled, and the follow-ups that are due.",
-  "It never messages your customers, and it never moves, assigns or closes a chat: it only reads. When the user asks to send, reply, move, assign or close, do not call any tool, not even to find the chat: say this connection cannot and that they do it on the boards at https://whatsapp.calypso.so.",
+  READ_ONLY_PROMISE,
   "Start with whatsapp-overview. Open a chat only when the user asks about one, and read its messages only when the question needs what was actually said.",
   "Call whatsapp-connection-status when the user asks whether WhatsApp is connected, or when the boards come back empty or stale.",
   "Quote waiting times, counts and owners exactly as returned; do not estimate them.",

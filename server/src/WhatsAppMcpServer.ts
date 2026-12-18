@@ -11,13 +11,15 @@ import {
 } from "@calypsohq/elephant-mcp-server/kit";
 import { WhatsAppPairing } from "./api/WhatsAppPairing.js";
 import { WhatsAppReads } from "./api/WhatsAppReads.js";
+import { WhatsAppSend } from "./api/WhatsAppSend.js";
 import type { NowCardRollout } from "./card/NowCardRollout.js";
 import type { PairingCardRollout } from "./card/PairingCardRollout.js";
 import { CONNECT } from "./groups.js";
 import { isNews, outcomeOf, ToolOutcomes } from "./notices/PairingOutcome.js";
 import type { ToolCallLine } from "./notices/ToolCallLine.js";
-import type { WhatsAppAgentTool } from "./preset.js";
+import { instructionsWithReplies, type WhatsAppAgentTool } from "./preset.js";
 import { registerPrompts } from "./prompts.js";
+import type { ReplyRollout } from "./reply/ReplyRollout.js";
 import type { WhatsAppContext } from "./tools/WhatsAppTool.js";
 
 export type PackageInfo = { readonly name: string; readonly version: string };
@@ -51,6 +53,8 @@ export type WhatsAppMcpServerOptions = {
   readonly pairingCard?: PairingCardRollout;
   /** Who gets the "right now" card beside the overview. */
   readonly nowCard?: NowCardRollout;
+  /** Who can reply to a customer. Absent, nobody can. */
+  readonly reply?: ReplyRollout;
 };
 
 /**
@@ -64,6 +68,12 @@ export function createWhatsAppMcpServer(
 ): McpServer {
   const { preset, packageInfo } = options;
   const grant = GrantScopes.of(options.scopes);
+  // A reply needs a person: their own token is what the send is made with.
+  const person = Boolean(options.pairing);
+  const tickets = options.reply?.offeredTo(grant, person)
+    ? options.reply.tickets
+    : undefined;
+  const instructions = preset.instructionsFor(grant);
   const server = new McpServer(
     {
       name: preset.serverName,
@@ -72,14 +82,17 @@ export function createWhatsAppMcpServer(
     },
     {
       capabilities: { logging: {} },
-      instructions: preset.instructionsFor(grant),
+      instructions: tickets
+        ? instructionsWithReplies(instructions)
+        : instructions,
     },
   );
   const outcomes = new ToolOutcomes();
   const team = options.pairing?.teamId ?? options.grant?.team;
   const offered = preset.toolsFor(grant);
   const withPairing = options.pairingCard?.toolsFor(team, offered) ?? offered;
-  const tools = options.nowCard?.toolsFor(withPairing) ?? withPairing;
+  const withNow = options.nowCard?.toolsFor(withPairing) ?? withPairing;
+  const tools = options.reply?.toolsFor(withNow, grant, person) ?? withNow;
   const context: WhatsAppContext = {
     outcomes,
     log: new ToolLogger(server, options.principal),
@@ -92,6 +105,15 @@ export function createWhatsAppMcpServer(
       ? { clientName: options.grant.clientName }
       : {}),
     ...(team ? { team } : {}),
+    ...(tickets && options.pairing
+      ? {
+          replies: {
+            send: new WhatsAppSend(options.pairing),
+            tickets,
+            person: options.principal,
+          },
+        }
+      : {}),
   };
   const { notices, toolLine } = options;
   for (const tool of tools) {
@@ -132,6 +154,7 @@ export function createWhatsAppMcpServer(
   for (const card of [
     ...(options.pairingCard?.earlierCards(tools) ?? []),
     ...(options.nowCard?.earlierCards(tools) ?? []),
+    ...(options.reply?.earlierCards(tools) ?? []),
   ]) {
     CardRegistrar.ensure(server, card);
   }
