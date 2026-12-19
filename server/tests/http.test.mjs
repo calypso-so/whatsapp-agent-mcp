@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, test } from "node:test";
 import { HttpConfig } from "@calypsohq/elephant-mcp-server/kit";
+import { ReplyCard } from "../dist/card/ReplyCard.js";
 import { GlamaClaim } from "../dist/GlamaClaim.js";
 import { WHATSAPP_AGENT } from "../dist/preset.js";
+import { ReplyRollout } from "../dist/reply/ReplyRollout.js";
 import { composeWhatsAppServer, PRODUCT } from "../dist/server.js";
 
 const PUBLIC = "https://whatsapp-mcp.calypso.so";
@@ -175,6 +177,45 @@ test("the resource describes itself for OAuth discovery", async () => {
     resource_name: "WhatsApp Agent by Calypso",
     resource_documentation: "https://www.calypso.so/whatsapp",
   });
+});
+
+test("with replying on, the resource tells apps of the send scope, so they can ask for it", async () => {
+  const replying = composeWhatsAppServer(
+    HttpConfig.fromEnv(
+      { WHATSAPP_TOKEN_ENC_KEY: randomBytes(32).toString("base64") },
+      PRODUCT,
+    ),
+    { name: "whatsapp-agent-test", version: "0.0.0-test" },
+    undefined,
+    undefined,
+    undefined,
+    ReplyRollout.fromEnv(
+      {
+        WHATSAPP_REPLY: "on",
+        WHATSAPP_REPLY_TICKET_SECRET: "a-secret-of-at-least-thirty-two-chars",
+      },
+      () => new ReplyCard("<html>reply</html>", {}),
+    ),
+  ).createNodeServer();
+  await new Promise((resolve) => replying.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:${replying.address().port}${METADATA_PATH}`,
+    );
+    const { scopes_supported } = await response.json();
+    assert.deepEqual(scopes_supported, [
+      "whatsapp:read",
+      "whatsapp:connect",
+      "whatsapp:send",
+    ]);
+  } finally {
+    await new Promise((resolve) => replying.close(resolve));
+  }
+  // The preset every other part reads is not changed by it.
+  assert.deepEqual(WHATSAPP_AGENT.scopes(), [
+    "whatsapp:read",
+    "whatsapp:connect",
+  ]);
 });
 
 test("a Calypso project key is served", async () => {

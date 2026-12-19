@@ -65,6 +65,11 @@ export class ReplyRollout {
     return new ReplyRollout(tickets, card());
   }
 
+  /** Whether replying is switched on at all, for anyone. */
+  get on(): boolean {
+    return Boolean(this.send);
+  }
+
   /** Whether this caller may reply: the switch, the scope and a person. */
   offeredTo(grant: GrantScopes, person: boolean): boolean {
     return Boolean(this.send) && person && grant.allows(REPLY);

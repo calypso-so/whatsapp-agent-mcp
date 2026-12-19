@@ -3,6 +3,7 @@ import {
   type McpTool,
   type ToolGroup,
   ToolPreset,
+  type ToolPresetOptions,
 } from "@calypsohq/elephant-mcp-server/kit";
 import { CONNECT, READ } from "./groups.js";
 import { AgentActivityTool } from "./tools/AgentActivityTool.js";
@@ -91,7 +92,34 @@ export function composeInstructions(
  * The path names the product, as Elephant's does, because Calypso's
  * authorization server tells products apart by the path of the resource.
  */
-export const WHATSAPP_AGENT = new ToolPreset<WhatsAppAgentTool>({
+export class WhatsAppAgentPreset extends ToolPreset<WhatsAppAgentTool> {
+  constructor(
+    private readonly options: ToolPresetOptions<WhatsAppAgentTool>,
+    private readonly alsoAdvertised: readonly string[] = [],
+  ) {
+    super(options);
+  }
+
+  /**
+   * Every scope a connection to this resource may carry: those of the
+   * preset's own tools, and those of the tools a rollout adds per caller.
+   * An app asks only for the scopes it is told about here, and the consent
+   * screen offers an optional one only to an app that asked for it.
+   */
+  override scopes(): string[] {
+    return [...new Set([...super.scopes(), ...this.alsoAdvertised])];
+  }
+
+  /** The same resource, telling apps of one more scope they may ask for. */
+  advertising(scope: string): WhatsAppAgentPreset {
+    return new WhatsAppAgentPreset(this.options, [
+      ...this.alsoAdvertised,
+      scope,
+    ]);
+  }
+}
+
+export const WHATSAPP_AGENT = new WhatsAppAgentPreset({
   id: "whatsapp-agent",
   path: "/whatsapp/mcp",
   serverName: "whatsapp-agent",

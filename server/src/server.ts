@@ -14,6 +14,7 @@ import { createRemoteJWKSet } from "jose";
 import { NowCardRollout } from "./card/NowCardRollout.js";
 import { PairingCardRollout } from "./card/PairingCardRollout.js";
 import type { GlamaClaim } from "./GlamaClaim.js";
+import { REPLY } from "./groups.js";
 import { ToolCallLine } from "./notices/ToolCallLine.js";
 import { summarizeWhatsAppArgs } from "./notices/WhatsAppUsageSummary.js";
 import { WHATSAPP_AGENT } from "./preset.js";
@@ -79,10 +80,15 @@ export function composeWhatsAppServer(
         { summarize: summarizeWhatsAppArgs },
       )
     : undefined;
+  // With replying on, apps are told of the send scope, so they can ask for
+  // it: the consent screen offers it only to an app that did.
+  const preset = reply.on
+    ? WHATSAPP_AGENT.advertising(REPLY.scope)
+    : WHATSAPP_AGENT;
   return new WhatsAppHttpServer({
     endpoints: [
       new WhatsAppEndpoint({
-        preset: WHATSAPP_AGENT,
+        preset,
         authenticator,
         limiter: new RateLimiter(config.requestsPerMinute),
         apiBaseUrl: config.apiBaseUrl,
