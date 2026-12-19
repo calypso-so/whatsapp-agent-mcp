@@ -1,5 +1,6 @@
 # WhatsApp Agent by Calypso — hosted MCP server.
 # Env with sync: false is set in the Render dashboard, never committed.
+# Env with generateValue is made up by Render once and never shown here.
 services:
   - type: web
     name: whatsapp-agent-mcp
@@ -43,16 +44,17 @@ services:
       # on their own press on Send. Unset or anything else, nobody can, and
       # every tool list and word is as it was. Needs the secret below.
       - key: WHATSAPP_REPLY
-        value: ""
+        value: "on"
       # The hosts where a reply is confirmed in the card, comma separated:
-      # named only once seen drawing it. In any other host the draft is handed
-      # over with a link to the boards, and nothing can be sent.
+      # named only once seen drawing it. Any other host that can ask the
+      # person itself confirms in its own prompt; the rest get the draft with
+      # a link to the boards, and cannot send.
       - key: WHATSAPP_REPLY_HOSTS
         value: ""
-      # Signs the ticket a draft travels with: 32 characters or more. Set in
-      # the dashboard.
+      # Signs the ticket a draft travels with: 32 characters or more. Render
+      # makes it up the first time it is asked for and keeps it after that.
       - key: WHATSAPP_REPLY_TICKET_SECRET
-        sync: false
+        generateValue: true
       # The same 32-byte key Calypso's authorization server seals grants with.
       # Unset, sign-in is off and only Calypso project keys are accepted.
       - key: WHATSAPP_TOKEN_ENC_KEY
