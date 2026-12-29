@@ -89,6 +89,14 @@ export class WhatsAppReads {
     return this.get("/whatsapp/conversations", filters);
   }
 
+  /**
+   * The current period's messages, the plan and the plans on offer. It
+   * keeps answering when the boards are paused at the limit.
+   */
+  usage(): Promise<unknown> {
+    return this.get("/whatsapp/usage");
+  }
+
   /** Team-wide: the API offers no board filter for activity. */
   activity(filters: { readonly since?: string }): Promise<unknown> {
     return this.get("/whatsapp/activity", filters);

@@ -39,6 +39,13 @@ services:
       # seen drawing it beside the overview, as for the setup card above.
       - key: WHATSAPP_NOW_CARD_HOSTS
         value: ""
+      # "on": the plan faces join that card. The overview then shows the
+      # period's messages and answers boards paused at the limit with how the
+      # plan stands, and two tools follow it: whatsapp-usage, and the card's
+      # own whatsapp-usage-watch. Needs WHATSAPP_NOW_CARD on. Unset or anything
+      # else, nothing of the plan is offered or said.
+      - key: WHATSAPP_PLAN_CARDS
+        value: ""
       # "on": a person whose connection carries the send scope can reply to a
       # customer from the chat: the assistant drafts, and the reply leaves only
       # on their own press on Send. Unset or anything else, nobody can, and

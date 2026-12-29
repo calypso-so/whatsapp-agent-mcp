@@ -1,26 +1,48 @@
 import { readNowCardPayload } from "../src/card/NowCardPayload.js";
+import { readPlanCardPayload } from "../src/card/PlanCardPayload.js";
 import { NowHost } from "./NowHost.js";
 import { NowView } from "./NowView.js";
+import { PlanView } from "./PlanView.js";
 
 /**
- * The "right now" card, put together: the host link and the page. The page
- * shows what the result it was drawn for carries, and asks for nothing more.
+ * The card, put together: the host link and the page's two sets of faces.
+ * "Right now" shows who is waiting; the plan faces show how the plan stands
+ * (paused at the limit, which plan fits, open again). A result carries one
+ * or the other, and the page shows what the result it was drawn for
+ * carries.
  */
 
 const host = new NowHost();
+const opens = (showLink: (url: string) => void) => (url: string) => {
+  void host.openLink(url).then((opened) => {
+    if (!opened) showLink(url);
+  });
+};
+const say = (text: string) => void host.say(text);
+
 const view = new NowView(() => Date.now(), {
-  open: (url) => {
-    void host.openLink(url).then((opened) => {
-      if (!opened) view.showLink(url);
-    });
-  },
-  say: (text) => void host.say(text),
+  open: opens((url) => view.showLink(url)),
+  say,
+});
+const plans = new PlanView(() => Date.now(), {
+  open: opens((url) => plans.showLink(url)),
+  say,
+  watch: () => host.watchUsage(),
 });
 
-host.onDelivered = (result) => view.show(readNowCardPayload(result));
-host.onLocale = (locale) => view.setLocale(locale);
+host.onDelivered = (result) => {
+  const plan = readPlanCardPayload(result);
+  plans.show(plan);
+  if (plan) view.stepAside();
+  else view.show(readNowCardPayload(result));
+};
+host.onLocale = (locale) => {
+  view.setLocale(locale);
+  plans.setLocale(locale);
+};
 
 host.open().catch(() => {
   // No host answered: the card was opened outside one. Nothing to show.
+  plans.show(null);
   view.show(null);
 });

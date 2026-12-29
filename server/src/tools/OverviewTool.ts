@@ -6,8 +6,10 @@ import {
   nowSummary,
 } from "../card/NowCardAnswer.js";
 import { MOST_CHATS, NOW_CARD_KEY } from "../card/NowCardPayload.js";
+import { usageMeter } from "../card/PlanCardAnswer.js";
 import { firstMinuteHint } from "../firstMinute.js";
 import { boardsUrl } from "../WhatsAppConsole.js";
+import { PlanStanding } from "./PlanStanding.js";
 import { type WhatsAppContext, WhatsAppTool } from "./WhatsAppTool.js";
 
 export const OVERVIEW_TOOL = "whatsapp-overview";
@@ -33,11 +35,18 @@ export const BESIDE_THE_NOW_CARD =
  * its answer also carries the card's part, so a host that draws cards shows
  * who is waiting, longest wait first. The answer the model reads is not
  * shortened, so a host that draws no card loses nothing.
+ *
+ * Built with the plan faces too (`plans`), the card also shows the period's
+ * messages, and boards paused at the limit are answered with how the plan
+ * stands where they were answered with a failure.
  */
 export class OverviewTool extends WhatsAppTool {
   override readonly card?: McpCard;
 
-  constructor(card?: McpCard) {
+  constructor(
+    card?: McpCard,
+    private readonly plans = false,
+  ) {
     super();
     this.card = card;
     this.description = card
@@ -52,7 +61,8 @@ export class OverviewTool extends WhatsAppTool {
   protected readonly failure = "Could not read the boards.";
 
   protected async run(_args: Record<string, never>, context: WhatsAppContext) {
-    const overview = await context.reads.overview();
+    const overview = await this.overview(context);
+    if (overview instanceof PlanStanding) return overview.output(context);
     const hint = firstMinuteHint(overview);
     if (!this.card) {
       return {
@@ -64,6 +74,7 @@ export class OverviewTool extends WhatsAppTool {
       await this.waitingList(overview, context),
       Date.now(),
       boardsUrl(),
+      this.plans ? usageMeter(overview) : undefined,
     );
     // The words lean on the card only for a host seen drawing it.
     const beside = drawsTheNowCard(context.clientName);
@@ -79,6 +90,24 @@ export class OverviewTool extends WhatsAppTool {
           : overview,
       forCard: { [NOW_CARD_KEY]: payload },
     };
+  }
+
+  /**
+   * The overview, or how the plan stands when the boards are paused at the
+   * limit and the plan faces are on. A plan that cannot be read leaves the
+   * failure as it was.
+   */
+  private async overview(
+    context: WhatsAppContext,
+  ): Promise<unknown | PlanStanding> {
+    try {
+      return await context.reads.overview();
+    } catch (error) {
+      if (!this.plans || !PlanStanding.pausedTheRead(error)) throw error;
+      const standing = await PlanStanding.read(context).catch(() => undefined);
+      if (!standing?.payload) throw error;
+      return standing;
+    }
   }
 
   /**

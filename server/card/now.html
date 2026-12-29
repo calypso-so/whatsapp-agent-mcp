@@ -19,6 +19,8 @@
     --card-done-fg: #0b6b3a;
     --wait-warm: #a15c00;
     --wait-hot: #c62828;
+    --note-bg: #fdf3dc;
+    --note-fg: #7a4a00;
     --card-radius: var(--border-radius-lg, 16px);
     font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color-scheme: light;
@@ -36,6 +38,8 @@
     --card-done-fg: #8be0ae;
     --wait-warm: #f5a524;
     --wait-hot: #ff7b72;
+    --note-bg: #3a2a08;
+    --note-fg: #f5c676;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -54,11 +58,19 @@
   .chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 1; padding: 5px 9px 5px 8px; border-radius: 999px; border: 1px solid var(--card-outline); background: var(--card-bg); color: var(--card-muted); margin-bottom: 10px; }
   .chip i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #e5484d; }
   .chip.is-clear i { background: #25d366; }
+  .chip.is-paused i { background: #f5a524; }
+  .chip.is-plain i { background: var(--card-muted); }
   .about h1 { font-size: 18px; line-height: 1.3; font-weight: 600; margin-bottom: 6px; }
   .about .sentence { font-size: 14px; line-height: 1.5; margin-bottom: 12px; }
   .number { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--card-border); font-size: 13px; color: var(--card-muted); }
-  .number:last-child { border-bottom: 1px solid var(--card-border); }
-  .number b { font-size: 15px; font-weight: 600; color: var(--card-fg); font-variant-numeric: tabular-nums; }
+  .numbers { border-bottom: 1px solid var(--card-border); }
+  /* Under the period's messages, the meter closes the list in place of a line. */
+  .numbers.has-bar { border-bottom: 0; }
+  .bar { height: 4px; border-radius: 2px; background: var(--card-border); overflow: hidden; }
+  .bar i { display: block; height: 4px; border-radius: 2px; background: var(--card-fg); }
+  .number b.is-low { color: var(--wait-warm); }
+  .bar.is-low i { background: var(--wait-warm); }
+  .number b { flex: none; white-space: nowrap; text-align: right; font-size: 15px; font-weight: 600; color: var(--card-fg); font-variant-numeric: tabular-nums; }
 
   /* The other side is who is waiting, longest wait first. */
   .stage { flex: 1.45 1 300px; min-width: 0; padding: 20px 22px; display: flex; flex-direction: column; justify-content: center; border-left: 1px solid var(--card-border); }
@@ -84,6 +96,23 @@
   button { font: inherit; font-size: 15px; width: 100%; min-height: 44px; border-radius: 10px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--card-outline); background: transparent; color: var(--card-fg); }
   button:focus-visible { outline: 2px solid var(--card-accent); outline-offset: 2px; }
   button.primary { background: var(--card-fg); border-color: var(--card-fg); color: var(--card-bg); font-weight: 600; }
+  /* Few messages left: said once, with the one thing to do about it. */
+  .low { margin-top: 12px; }
+  .note { background: var(--note-bg); color: var(--note-fg); border-radius: 10px; padding: 9px 12px; font-size: 13px; line-height: 1.45; margin-bottom: 10px; }
+
+  /* The plans, one to a row: what it holds, and what it costs. */
+  .lead { margin-bottom: 8px; }
+  .plan { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--card-border); }
+  .plan:first-child { border-top: 1px solid var(--card-border); }
+  .what { flex: 1; min-width: 0; }
+  .what b { display: block; font-size: 14px; font-weight: 600; line-height: 1.35; }
+  .what p { font-size: 12px; }
+  .price { flex: none; font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .plan.is-small .what b, .plan.is-small .price { color: var(--card-muted); }
+  .mark { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 8px; border-radius: 999px; background: var(--card-done-bg); color: var(--card-done-fg); vertical-align: 1px; white-space: nowrap; }
+  .mark.is-yours { background: transparent; color: var(--card-muted); border: 1px solid var(--card-outline); }
+  .plans + button, .plans + .foot { margin-top: 12px; }
+
   button.link { width: auto; min-height: 32px; border: 0; padding: 4px 8px; font-size: 13px; color: var(--card-link); }
   .shown { font-size: 12px; word-break: break-all; margin-top: 6px; }
 
@@ -97,13 +126,15 @@
 <body>
 <div class="card" id="card" hidden>
   <div class="about" role="status">
-    <div class="brand"><img src="__CARD_LOGO__" alt="" /><span id="product"></span></div>
+    <div class="brand"><img id="logo" src="__CARD_LOGO__" alt="" /><span id="product"></span></div>
     <span class="chip" id="chip"><i></i><span id="chipText"></span></span>
     <h1 id="title">Who is waiting</h1>
     <p class="sentence" id="sentence"></p>
-    <div id="numbers">
+    <div class="numbers" id="numbers">
       <div class="number"><span id="openLabel"></span><b id="open"></b></div>
       <div class="number"><span id="unreadLabel"></span><b id="unread"></b></div>
+      <div class="number" id="meterRow" hidden><span id="meterLabel"></span><b id="meter"></b></div>
+      <div class="bar" id="meterBar" hidden><i id="meterFill"></i></div>
     </div>
   </div>
 
@@ -128,7 +159,51 @@
       <button class="primary" id="check" type="button"></button>
     </div>
 
+    <div class="low" id="low" hidden>
+      <p class="note" id="lowNote"></p>
+      <button id="whichPlan" type="button"></button>
+    </div>
+
     <p class="shown" id="linkShown" hidden></p>
+  </div>
+</div>
+
+<div class="card" id="planCard" hidden>
+  <div class="about" role="status">
+    <div class="brand"><img id="planLogo" alt="" /><span id="planProduct"></span></div>
+    <span class="chip" id="planChip"><i></i><span id="planChipText"></span></span>
+    <h1 id="planTitle">Your plan</h1>
+    <p class="sentence" id="planSentence"></p>
+    <div class="numbers" id="planFacts">
+      <div class="number"><span id="factALabel"></span><b id="factA"></b></div>
+      <div class="number"><span id="factBLabel"></span><b id="factB"></b></div>
+      <div class="bar" id="planBar" hidden><i id="planFill"></i></div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div id="planPaused" hidden>
+      <p class="lead" id="openNow"></p>
+      <div class="plans" id="offer"></div>
+      <button class="primary" id="continue" type="button"></button>
+      <div class="foot">
+        <button class="link" id="compare" type="button"></button>
+        <p id="staysLinked"></p>
+      </div>
+    </div>
+
+    <div id="planFit" hidden>
+      <div class="plans" id="planRows"></div>
+      <button class="primary" id="choose" type="button"></button>
+      <div class="foot"><button class="link" id="back" type="button" hidden></button></div>
+    </div>
+
+    <div class="centre" id="planOpen" hidden>
+      <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <button class="primary" id="seeWaiting" type="button"></button>
+    </div>
+
+    <p class="shown" id="planLinkShown" hidden></p>
   </div>
 </div>
 <p id="nothing" hidden></p>

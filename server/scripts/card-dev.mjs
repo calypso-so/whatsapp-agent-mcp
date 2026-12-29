@@ -49,6 +49,66 @@ const WAITING = [
 ];
 
 /**
+ * How the made-up API says the plan stands: "off" (a workspace with no
+ * message plan, as before the plan faces), "healthy", "low", "paused" (Free
+ * at the limit), "pausedPaid" (Start at the limit, where a pack may be
+ * added) or "upgraded" (the same workspace after it chose Start).
+ */
+let plan = "off";
+const DAY_MS = 24 * 60 * MINUTE_MS;
+const PLANS = [
+  ["wa_start_v2", "Start", 1500, 3, 39, false],
+  ["wa_grow_v2", "Grow", 5000, 10, 99, true],
+  ["wa_scale_v2", "Scale", 12500, 25, 249, true],
+].map(([plan_id, name, messages, people, price_usd, logs]) => ({
+  plan_id,
+  name,
+  messages,
+  people,
+  price_usd,
+  logs,
+}));
+
+/** The made-up API's usage answer for the plan as it stands. */
+function usage() {
+  const now = Date.now();
+  const at = (ms) => new Date(ms).toISOString();
+  const free = { plan_id: "wa_free_v2", plan: "Free", allowed: 150 };
+  const start = { plan_id: "wa_start_v2", plan: "Start", allowed: 1500 };
+  const stands = {
+    healthy: { ...free, used: 62, per_day: 5, fits: "wa_free_v2" },
+    low: { ...free, used: 126, per_day: 11, fits: "wa_start_v2" },
+    paused: { ...free, used: 162, per_day: 77, fits: "wa_grow_v2" },
+    pausedPaid: { ...start, used: 1540, per_day: 128, fits: "wa_grow_v2" },
+    upgraded: { ...start, used: 162, per_day: 77, fits: "wa_grow_v2" },
+  }[plan];
+  if (!stands) return undefined;
+  const left = Math.max(0, stands.allowed - stands.used);
+  const runsOut = now + (left / stands.per_day) * DAY_MS;
+  const ends = now + 18 * DAY_MS;
+  return {
+    counted_in: "messages",
+    used: stands.used,
+    allowed: stands.allowed,
+    left,
+    period_ends_at: at(ends),
+    limit_reached: left === 0,
+    runs_out_at: left > 0 && runsOut < ends ? at(runsOut) : null,
+    plan_id: stands.plan_id,
+    plan: stands.plan,
+    included: stands.allowed,
+    added: 0,
+    period_started_at: at(now - 12 * DAY_MS),
+    waiting: Math.max(0, stands.used - stands.allowed),
+    per_day: stands.per_day,
+    per_month: stands.per_day * 30,
+    fits: stands.fits,
+    plans: PLANS,
+    pack: stands.plan === "Start" ? { messages: 1500, price_usd: 39 } : null,
+  };
+}
+
+/**
  * The made-up chat a reply is drafted for, and how the made-up console
  * answers the press. `chat`: "open", "closing" (40 minutes left), "closed",
  * "group" or "business". `ends`: "sent", "slow", "lost", "unlinked" or "limit".
@@ -135,7 +195,35 @@ globalThis.fetch = async (url, init) => {
       as_of: at(now),
     });
   }
+  if (pathname.endsWith("/whatsapp/usage")) {
+    const stands = usage();
+    return stands
+      ? Response.json(stands)
+      : Response.json(
+          {
+            error: {
+              code: "usage_not_tracked",
+              message: "This workspace has no WhatsApp plan to report on.",
+            },
+          },
+          { status: 404 },
+        );
+  }
   if (pathname.endsWith("/whatsapp/overview")) {
+    const stands = usage();
+    if (stands?.limit_reached) {
+      return Response.json(
+        {
+          error: {
+            code: "message_limit_reached",
+            message:
+              "This workspace has used all the messages in its plan for this period.",
+            details: { waiting: stands.waiting },
+          },
+        },
+        { status: 402 },
+      );
+    }
     const linked = waiting !== "unlinked";
     const count = { some: 3, many: 12, none: 0, unlinked: 0 }[waiting];
     return Response.json({
@@ -167,6 +255,19 @@ globalThis.fetch = async (url, init) => {
       line: linked ? "personal_qr" : null,
       lines: linked ? ["personal_qr"] : [],
       open_now: linked ? true : null,
+      usage: stands
+        ? Object.fromEntries(
+            [
+              "counted_in",
+              "used",
+              "allowed",
+              "left",
+              "period_ends_at",
+              "limit_reached",
+              "runs_out_at",
+            ].map((key) => [key, stands[key]]),
+          )
+        : null,
     });
   }
   if (pathname.endsWith("/whatsapp/chats/dev-reply")) {
@@ -258,7 +359,10 @@ globalThis.fetch = async (url, init) => {
 const rollout = PairingCardRollout.fromEnv({
   WHATSAPP_PAIRING_CARD_TEAMS: TEAM,
 });
-const nowCard = NowCardRollout.fromEnv({ WHATSAPP_NOW_CARD: "on" });
+const nowCard = NowCardRollout.fromEnv({
+  WHATSAPP_NOW_CARD: "on",
+  WHATSAPP_PLAN_CARDS: "on",
+});
 const replies = ReplyRollout.fromEnv({
   WHATSAPP_REPLY: "on",
   WHATSAPP_REPLY_TICKET_SECRET: "a-made-up-secret-for-this-machine-only",
@@ -344,6 +448,11 @@ createServer(async (req, res) => {
     else if (req.method === "POST" && pathname === "/dev/waiting") {
       const is = searchParams.get("is");
       waiting = ["many", "none", "unlinked"].includes(is) ? is : "some";
+    } else if (req.method === "POST" && pathname === "/dev/plan") {
+      const is = searchParams.get("is");
+      plan = ["healthy", "low", "paused", "pausedPaid", "upgraded"].includes(is)
+        ? is
+        : "off";
     } else if (req.method === "POST" && pathname === "/dev/reply") {
       reply.chat = searchParams.get("chat") ?? reply.chat;
       reply.ends = searchParams.get("ends") ?? reply.ends;

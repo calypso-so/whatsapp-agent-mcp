@@ -9,6 +9,8 @@
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
+/** A day this near is taken for the right year without being told it. */
+const UNMISTAKABLE_WITHIN_DAYS = 300;
 
 export class CardTimes {
   private readonly locale: string | undefined;
@@ -55,6 +57,32 @@ export class CardTimes {
       ...(sameYear ? {} : { year: "numeric" }),
     }).format(atMs);
     return `${date}, ${time}`;
+  }
+
+  /**
+   * "Jan 29": a day, without its hour. The year is said only for a day far
+   * enough off to be mistaken for the same one of another year.
+   */
+  date(atMs: number, nowMs: number): string {
+    const sameYear =
+      this.year(atMs) === this.year(nowMs) ||
+      Math.abs(atMs - nowMs) < UNMISTAKABLE_WITHIN_DAYS * DAY_MS;
+    return new Intl.DateTimeFormat(this.locale, {
+      ...(this.timeZone ? { timeZone: this.timeZone } : {}),
+      month: "short",
+      day: "numeric",
+      ...(sameYear ? {} : { year: "numeric" }),
+    }).format(atMs);
+  }
+
+  /** "Thursday" for a day within the coming week; null for any other. */
+  weekday(atMs: number, nowMs: number): string | null {
+    const daysAhead = Math.round((this.day(atMs) - this.day(nowMs)) / DAY_MS);
+    if (daysAhead < 0 || daysAhead > 6) return null;
+    return new Intl.DateTimeFormat(this.locale, {
+      ...(this.timeZone ? { timeZone: this.timeZone } : {}),
+      weekday: "long",
+    }).format(atMs);
   }
 
   /** The start of the day a moment falls on in the viewer's zone, as if that zone were UTC. */

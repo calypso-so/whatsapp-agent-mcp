@@ -3,13 +3,18 @@ import {
   applyDocumentTheme,
   applyHostStyleVariables,
 } from "@modelcontextprotocol/ext-apps";
+import { USAGE_WATCH_TOOL } from "../src/card/PlanCardPayload.js";
+
+/** How long one call to the server may take before the card counts it as failed. */
+const CALL_TIMEOUT_MS = 30_000;
 
 /**
  * The "right now" card's way to the host. The only file of that card that
  * knows the host's protocol (MCP Apps), and it leaves the protocol itself to
  * the official client. The card asks little: the result it was drawn for, a
- * link to open, a message to send, the theme and the language. It calls no
- * tool.
+ * link to open, a message to send, the theme and the language. It calls one
+ * tool, which only reads: the plan faces' look at whether paused boards
+ * have opened again.
  */
 export class NowHost {
   private readonly app = new App(
@@ -30,6 +35,14 @@ export class NowHost {
     this.app.onhostcontextchanged = (context) => this.look(context);
     await this.app.connect();
     this.look(this.app.getHostContext());
+  }
+
+  /** How the plan stands now, for the plan faces. */
+  watchUsage(): Promise<unknown> {
+    return this.app.callServerTool(
+      { name: USAGE_WATCH_TOOL, arguments: {} },
+      { timeout: CALL_TIMEOUT_MS },
+    );
   }
 
   /** True when the host opened the link; false when it would not or could not. */

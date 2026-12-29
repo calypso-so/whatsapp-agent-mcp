@@ -7,6 +7,8 @@
  * into both, so the two cannot drift.
  */
 
+import { readUsageMeter, type UsageMeter } from "./PlanCardPayload.js";
+
 /** The key the payload travels under in a result's `_meta`. */
 export const NOW_CARD_KEY = "now";
 
@@ -39,6 +41,8 @@ export type NowCardPayload = {
   readonly unread: number;
   /** The ones who have waited longest, longest first. */
   readonly chats: readonly WaitingChat[];
+  /** The period's messages, for a workspace counted by message; else absent. */
+  readonly usage?: UsageMeter;
 };
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -90,6 +94,8 @@ export function readNowCardPayload(result: unknown): NowCardPayload | null {
   if (!Array.isArray(found.chats)) return null;
   const chats = found.chats.slice(0, MOST_CHATS).map(chat);
   if (chats.some((one) => one === null)) return null;
+  // A meter this card cannot read costs the card its line, never the rest.
+  const usage = readUsageMeter(found.usage);
   return {
     v: 1,
     serverNowMs: found.serverNowMs,
@@ -99,5 +105,6 @@ export function readNowCardPayload(result: unknown): NowCardPayload | null {
     open: found.open,
     unread: found.unread,
     chats: chats as WaitingChat[],
+    ...(usage ? { usage } : {}),
   };
 }

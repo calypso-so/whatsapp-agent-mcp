@@ -1,3 +1,4 @@
+import { CardNumbers } from "../src/card/CardNumbers.js";
 import { CardTimes } from "../src/card/CardTimes.js";
 import { type NowCopy, nowCopy } from "../src/card/NowCardCopy.js";
 import {
@@ -8,6 +9,12 @@ import {
   waitTone,
 } from "../src/card/NowCardFace.js";
 import type { NowCardPayload } from "../src/card/NowCardPayload.js";
+import { type PlanCopy, planCopy } from "../src/card/PlanCardCopy.js";
+import {
+  messagesLeft,
+  meterShare,
+  runningLow,
+} from "../src/card/PlanCardFace.js";
 
 /** What the person can press. The view reports it; it decides nothing. */
 export type NowPresses = {
@@ -29,9 +36,12 @@ const DRAW_EVERY_MS = 15_000;
  */
 export class NowView {
   private copy: NowCopy = nowCopy(undefined);
+  private plan: PlanCopy = planCopy(undefined);
   private locale: string | undefined;
   private payload: NowCardPayload | null = null;
   private receivedAtMs = 0;
+  /** The plan faces have the card: these ones show nothing, not even "nothing". */
+  private aside = false;
 
   constructor(
     private readonly now: () => number,
@@ -46,11 +56,15 @@ export class NowView {
     el("check").addEventListener("click", () =>
       presses.say(this.copy.checkConnectionMessage),
     );
+    el("whichPlan").addEventListener("click", () =>
+      presses.say(this.plan.whichPlanMessage),
+    );
     setInterval(() => this.waits(), DRAW_EVERY_MS);
   }
 
   setLocale(locale: string | undefined): void {
     this.copy = nowCopy(locale);
+    this.plan = planCopy(locale);
     this.locale = locale;
     document.documentElement.lang = (locale ?? "en").split(/[-_]/)[0];
     this.draw();
@@ -64,15 +78,23 @@ export class NowView {
   }
 
   show(payload: NowCardPayload | null): void {
+    this.aside = false;
     this.payload = payload;
     this.receivedAtMs = this.now();
+    this.draw();
+  }
+
+  /** The result is the plan faces' to show: these ones leave the card to them. */
+  stepAside(): void {
+    this.aside = true;
+    this.payload = null;
     this.draw();
   }
 
   private draw(): void {
     const { copy, payload } = this;
     el("card").hidden = !payload;
-    el("nothing").hidden = Boolean(payload);
+    el("nothing").hidden = Boolean(payload) || this.aside;
     el("nothing").textContent = copy.nothingToShow;
     if (!payload) return;
 
@@ -94,6 +116,7 @@ export class NowView {
     el("boards").textContent = copy.seeAll;
     el("team").textContent = copy.teamWeek;
     el("check").textContent = copy.checkConnection;
+    this.meter(payload, face !== "unlinked");
 
     if (face === "unlinked") {
       el("chipText").textContent = copy.notLinkedWord;
@@ -118,6 +141,47 @@ export class NowView {
     el("more").hidden = more <= 0 || payload.chats.length === 0;
     el("more").textContent = copy.moreWaiting(more);
     this.waits();
+  }
+
+  /**
+   * The period's messages: a line under the numbers, and, once few are
+   * left, a note that says so with the one thing to do about it.
+   */
+  private meter(payload: NowCardPayload, linked: boolean): void {
+    const meter = linked ? payload.usage : undefined;
+    el("meterRow").hidden = !meter;
+    el("meterBar").hidden = !meter;
+    el("numbers").classList.toggle("has-bar", Boolean(meter));
+    const low = meter !== undefined && runningLow(meter);
+    el("low").hidden = !low;
+    if (!meter) return;
+    const { plan } = this;
+    const numbers = new CardNumbers(this.locale);
+    el("meterLabel").textContent = plan.messagesLabel;
+    el("meter").textContent = plan.usedOf(
+      numbers.count(meter.used),
+      numbers.count(meter.allowed),
+    );
+    el("meter").classList.toggle("is-low", low);
+    el("meterBar").classList.toggle("is-low", low);
+    el("meterFill").style.width = `${Math.round(meterShare(meter) * 100)}%`;
+    if (!low) return;
+    const left = messagesLeft(meter);
+    el("lowNote").textContent = plan.lowNote(
+      left,
+      numbers.count(left),
+      this.runsOutOn(meter.runsOutAtMs, payload.serverNowMs),
+    );
+    el("whichPlan").textContent = plan.whichPlan;
+  }
+
+  /** The day the messages run out, as the language says a day; empty when not known. */
+  private runsOutOn(atMs: number | null, nowMs: number): string {
+    if (atMs === null) return "";
+    const times = new CardTimes(this.locale);
+    const weekday = this.plan.saysWeekdays ? times.weekday(atMs, nowMs) : null;
+    // A short month may end in a point ("31 de dez."), and so does the sentence.
+    return (weekday ?? times.date(atMs, nowMs)).replace(/\.$/, "");
   }
 
   /** The rows, made of text: nothing a customer wrote is read as markup. */

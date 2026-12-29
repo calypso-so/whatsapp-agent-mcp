@@ -4,6 +4,7 @@ import {
   PREVIEW_CHARS,
   type WaitingChat,
 } from "./NowCardPayload.js";
+import type { UsageMeter } from "./PlanCardPayload.js";
 
 /**
  * The "right now" card's part of the overview, made from what the API
@@ -61,13 +62,15 @@ function waitingChat(value: unknown, nowMs: number): WaitingChat | null {
 /**
  * `waitingList` is the API's answer for the chats waiting on the team,
  * longest wait first, or undefined when it was not asked or did not answer:
- * the card then shows the numbers alone.
+ * the card then shows the numbers alone. `usage` is the period's messages,
+ * where the card is to show them.
  */
 export function nowCardPayload(
   overview: unknown,
   waitingList: unknown,
   nowMs: number,
   link: string,
+  usage?: UsageMeter,
 ): NowCardPayload {
   const { boards, inbox, groups, line } = record(overview);
   const list = record(waitingList);
@@ -94,6 +97,7 @@ export function nowCardPayload(
     open,
     unread: sum(boards, "unread"),
     chats,
+    ...(usage ? { usage } : {}),
   };
 }
 

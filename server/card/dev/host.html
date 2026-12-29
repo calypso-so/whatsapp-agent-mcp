@@ -28,6 +28,8 @@
   <button id="reset" type="button">Reset the line</button>
   <button id="overview" type="button">Ask who is waiting</button>
   <label>Waiting <select id="waiting"><option value="some">three customers</option><option value="many">twelve customers</option><option value="none">nobody</option><option value="unlinked">no line linked</option></select></label>
+  <button id="usage" type="button">Ask about the plan</button>
+  <label>The plan <select id="plan"><option value="off">no message plan</option><option value="healthy">62 of 150 used</option><option value="low">126 of 150 used</option><option value="paused">Free, at the limit</option><option value="pausedPaid">Start, at the limit</option><option value="upgraded">moved to Start</option></select></label>
   <button id="draft" type="button">Draft a reply</button>
   <label>The chat <select id="replyChat"><option value="open">wrote 14 minutes ago</option><option value="closing">wrote 23 h 20 min ago</option><option value="closed">wrote 2 days ago</option><option value="group">is a group</option><option value="business">is on a Business line</option></select></label>
   <label>When Send is pressed <select id="replyEnds"><option value="sent">it sends</option><option value="slow">it is slow</option><option value="lost">no answer comes back</option><option value="unlinked">the line is not linked</option><option value="limit">the limit is reached</option></select></label>
@@ -202,6 +204,13 @@
   });
   document.getElementById("waiting").addEventListener("change", (event) =>
     dev(`/dev/waiting?is=${event.target.value}`).then(() => log(`host: ${event.target.selectedOptions[0].textContent} waiting; ask who is waiting to see it`)));
+  document.getElementById("usage").addEventListener("click", async () => {
+    await callTool("whatsapp-usage");
+    log("host: usage called");
+    draw();
+  });
+  document.getElementById("plan").addEventListener("change", (event) =>
+    dev(`/dev/plan?is=${event.target.value}`).then(() => log(`host: the plan is now "${event.target.selectedOptions[0].textContent}"; ask who is waiting or about the plan to see it`)));
   const replyCase = () =>
     dev(`/dev/reply?chat=${document.getElementById("replyChat").value}&ends=${document.getElementById("replyEnds").value}`);
   document.getElementById("replyChat").addEventListener("change", () => replyCase().then(() => log("host: the chat changed; draft a reply to see it")));
