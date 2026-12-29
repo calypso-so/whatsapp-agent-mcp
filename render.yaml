@@ -45,7 +45,7 @@ services:
       # own whatsapp-usage-watch. Needs WHATSAPP_NOW_CARD on. Unset or anything
       # else, nothing of the plan is offered or said.
       - key: WHATSAPP_PLAN_CARDS
-        value: ""
+        value: "on"
       # "on": a person whose connection carries the send scope can reply to a
       # customer from the chat: the assistant drafts, and the reply leaves only
       # on their own press on Send. Unset or anything else, nobody can, and
