@@ -8,6 +8,7 @@ import {
   PLAN_CARD_KEY,
   type PlanCardPayload,
 } from "../card/PlanCardPayload.js";
+import { planShown } from "../notices/PlanOutcome.js";
 import { billingUrl } from "../WhatsAppConsole.js";
 import type { WhatsAppContext } from "./WhatsAppTool.js";
 
@@ -42,6 +43,12 @@ export class PlanStanding {
   ): Promise<PlanStanding> {
     const usage = await context.reads.usage();
     return new PlanStanding(usage, planCardPayload(usage, nowMs, billingUrl()));
+  }
+
+  /** What this answer carried to the card, for the operator channel. */
+  noted(context: WhatsAppContext, call: unknown): this {
+    if (this.payload) context.outcomes?.record(call, planShown(this.payload));
+    return this;
   }
 
   /** Whether a read failed because the boards are paused at the limit. */

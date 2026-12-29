@@ -16,6 +16,8 @@ import {
 import {
   type OfferedPlan,
   type PlanCardPayload,
+  type PlanPress,
+  type PlanShowing,
   readPlanCardPayload,
 } from "../src/card/PlanCardPayload.js";
 
@@ -23,8 +25,12 @@ import {
 export type PlanPresses = {
   open(url: string): void;
   say(text: string): void;
-  /** How the plan stands now: a tool result, read by the card alone. */
-  watch(): Promise<unknown>;
+  /**
+   * How the plan stands now: a tool result, read by the card alone. With it
+   * goes what the card was showing and, when a press is why it reads, the
+   * button pressed.
+   */
+  watch(report: { was?: PlanShowing; pressed?: PlanPress }): Promise<unknown>;
 };
 
 const el = <T extends HTMLElement = HTMLElement>(id: string): T =>
@@ -60,13 +66,17 @@ export class PlanView {
     private readonly presses: PlanPresses,
   ) {
     el<HTMLImageElement>("planLogo").src = el<HTMLImageElement>("logo").src;
-    el("continue").addEventListener("click", () => this.toConsole());
-    el("choose").addEventListener("click", () => this.toConsole());
-    el("compare").addEventListener("click", () => this.compare(true));
+    el("continue").addEventListener("click", () => this.toConsole("continue"));
+    el("choose").addEventListener("click", () => this.toConsole("choose"));
+    el("compare").addEventListener("click", () => {
+      this.pressed("compare");
+      this.compare(true);
+    });
     el("back").addEventListener("click", () => this.compare(false));
-    el("seeWaiting").addEventListener("click", () =>
-      presses.say(this.copy.seeWaitingMessage),
-    );
+    el("seeWaiting").addEventListener("click", () => {
+      this.pressed("see_waiting");
+      presses.say(this.copy.seeWaitingMessage);
+    });
     setInterval(() => this.watch(), WATCH_EVERY_MS);
     // Back from the console: look at once, not at the next tick.
     document.addEventListener("visibilitychange", () => this.watch());
@@ -90,7 +100,9 @@ export class PlanView {
     this.take(payload);
     // A kept result may be old: paused boards may have opened since.
     if (payload?.paused && this.now() - payload.serverNowMs > STALE_AFTER_MS) {
-      void this.look();
+      // Not told what was showing: boards found open by a card opened
+      // again later are no news.
+      void this.look(undefined);
     }
   }
 
@@ -104,8 +116,19 @@ export class PlanView {
     this.draw();
   }
 
-  private toConsole(): void {
+  /**
+   * A press, told to the server for its operators' notes. Never waited on,
+   * and what comes back is not drawn: a press changes nothing by itself.
+   */
+  private pressed(press: PlanPress): void {
+    void this.presses
+      .watch({ was: this.face ?? undefined, pressed: press })
+      .catch(() => {});
+  }
+
+  private toConsole(press: PlanPress): void {
     if (!this.payload) return;
+    this.pressed(press);
     this.leftForConsoleAtMs = this.now();
     this.presses.open(this.payload.link);
   }
@@ -118,15 +141,17 @@ export class PlanView {
   private watch(): void {
     if (document.visibilityState !== "visible") return;
     if (!shouldWatch(this.face, this.leftForConsoleAtMs, this.now())) return;
-    void this.look();
+    void this.look(this.face ?? undefined);
   }
 
   /** One look. A look that fails changes nothing: the next one may not. */
-  private async look(): Promise<void> {
+  private async look(was: PlanShowing | undefined): Promise<void> {
     if (this.looking) return;
     this.looking = true;
     try {
-      const payload = readPlanCardPayload(await this.presses.watch());
+      const payload = readPlanCardPayload(
+        await this.presses.watch(was ? { was } : {}),
+      );
       if (payload) this.take(payload);
     } catch {
       // Left as it was.

@@ -2,6 +2,7 @@ import type { UsageField } from "@calypsohq/elephant-mcp-server/kit";
 import type { PairingRefusal } from "../api/WhatsAppPairing.js";
 import type { ReplyWhy } from "../card/ReplyCardPayload.js";
 import { MAX_CODES } from "../pairing/PairingStep.js";
+import { type PlanOutcome, planNews, planSaid } from "./PlanOutcome.js";
 
 /**
  * What a connection tool found, for the operator channel.
@@ -79,7 +80,9 @@ export type ToolOutcome =
   /** The person said yes, in the card or in their app's prompt, and how it ended. */
   | { readonly kind: "reply_sent"; readonly again: boolean }
   | { readonly kind: "reply_not_sent"; readonly why: ReplyWhy }
-  | { readonly kind: "reply_unconfirmed" };
+  | { readonly kind: "reply_unconfirmed" }
+  /** The plan: a face carried to the card, a press on it, the card's own look. */
+  | PlanOutcome;
 
 /** The key a call's outcome travels under, beside the caller's own inputs. */
 export const OUTCOME: unique symbol = Symbol("whatsapp.outcome");
@@ -135,12 +138,14 @@ const CODES: Record<CodeShown, string> = {
  * finds what the last one found. Only an ending is news, and only once: the
  * phone linked, or the codes ran out, while the card had a pairing on
  * screen. A card opened again later finds the same ending with nothing on
- * screen, and that is not news. Every other tool's call always is.
+ * screen, and that is not news. The plan faces' look is held to the same
+ * rule (`planNews`). Every other tool's call always is.
  *
  * The server's own log takes every read all the same (`ToolCallLine`): the
  * gaps between a card's reads are how a card that stopped reading is found.
  */
 export function isNews(outcome: ToolOutcome | null): boolean {
+  if (outcome?.kind === "plan_watched") return planNews(outcome);
   if (outcome?.kind !== "watched") return true;
   const wasPairing = outcome.was === "pairing" || outcome.was === "connecting";
   return (
@@ -214,11 +219,16 @@ function said(outcome: ToolOutcome): string {
       return `⚠️ Reply not sent · ${outcome.why}`;
     case "reply_unconfirmed":
       return "⚠️ Reply not confirmed · it may or may not have left";
+    case "plan_shown":
+    case "plan_pressed":
+    case "plan_watched":
+      return planSaid(outcome);
   }
 }
 
 function label(outcome: ToolOutcome): string {
   if (outcome.kind === "connection") return "Connection";
+  if (outcome.kind.startsWith("plan_")) return "Plan card";
   return outcome.kind.startsWith("reply_") ? "Reply" : "Pairing";
 }
 

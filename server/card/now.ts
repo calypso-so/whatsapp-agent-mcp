@@ -23,11 +23,14 @@ const say = (text: string) => void host.say(text);
 const view = new NowView(() => Date.now(), {
   open: opens((url) => view.showLink(url)),
   say,
+  // A press is told to the server, and never waited on.
+  pressed: (press) =>
+    void host.watchUsage({ was: "now", pressed: press }).catch(() => {}),
 });
 const plans = new PlanView(() => Date.now(), {
   open: opens((url) => plans.showLink(url)),
   say,
-  watch: () => host.watchUsage(),
+  watch: (report) => host.watchUsage(report),
 });
 
 host.onDelivered = (result) => {

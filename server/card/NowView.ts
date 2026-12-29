@@ -15,11 +15,14 @@ import {
   meterShare,
   runningLow,
 } from "../src/card/PlanCardFace.js";
+import type { PlanPress } from "../src/card/PlanCardPayload.js";
 
 /** What the person can press. The view reports it; it decides nothing. */
 export type NowPresses = {
   open(url: string): void;
   say(text: string): void;
+  /** A button of the plan's was pressed: told to the server, for its notes. */
+  pressed(press: PlanPress): void;
 };
 
 const el = <T extends HTMLElement = HTMLElement>(id: string): T =>
@@ -56,9 +59,10 @@ export class NowView {
     el("check").addEventListener("click", () =>
       presses.say(this.copy.checkConnectionMessage),
     );
-    el("whichPlan").addEventListener("click", () =>
-      presses.say(this.plan.whichPlanMessage),
-    );
+    el("whichPlan").addEventListener("click", () => {
+      presses.pressed("which_plan");
+      presses.say(this.plan.whichPlanMessage);
+    });
     setInterval(() => this.waits(), DRAW_EVERY_MS);
   }
 

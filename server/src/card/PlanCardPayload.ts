@@ -17,6 +17,23 @@ export const USAGE_TOOL = "whatsapp-usage";
 /** The card's own look at the plan, while it waits for the boards to open. */
 export const USAGE_WATCH_TOOL = "whatsapp-usage-watch";
 
+/** The buttons of the plan faces, as the card names a press to the server. */
+export const PLAN_PRESSES = [
+  "continue",
+  "choose",
+  "compare",
+  "which_plan",
+  "see_waiting",
+] as const;
+export type PlanPress = (typeof PLAN_PRESSES)[number];
+
+/**
+ * What the card may say it was showing: the "right now" faces, or one of
+ * the plan faces.
+ */
+export const PLAN_SHOWING = ["now", "paused", "fit", "open"] as const;
+export type PlanShowing = (typeof PLAN_SHOWING)[number];
+
 /** From this share of the period's messages on, the meter says so. */
 export const LOW_FROM = 0.8;
 

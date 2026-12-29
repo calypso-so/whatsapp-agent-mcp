@@ -3,7 +3,11 @@ import {
   applyDocumentTheme,
   applyHostStyleVariables,
 } from "@modelcontextprotocol/ext-apps";
-import { USAGE_WATCH_TOOL } from "../src/card/PlanCardPayload.js";
+import {
+  type PlanPress,
+  type PlanShowing,
+  USAGE_WATCH_TOOL,
+} from "../src/card/PlanCardPayload.js";
 
 /** How long one call to the server may take before the card counts it as failed. */
 const CALL_TIMEOUT_MS = 30_000;
@@ -37,10 +41,17 @@ export class NowHost {
     this.look(this.app.getHostContext());
   }
 
-  /** How the plan stands now, for the plan faces. */
-  watchUsage(): Promise<unknown> {
+  /**
+   * How the plan stands now, for the plan faces. What the card was showing,
+   * and a button the person pressed, go with the read: the server's notes
+   * for its operators, and nothing the answer depends on.
+   */
+  watchUsage(report: {
+    was?: PlanShowing;
+    pressed?: PlanPress;
+  }): Promise<unknown> {
     return this.app.callServerTool(
-      { name: USAGE_WATCH_TOOL, arguments: {} },
+      { name: USAGE_WATCH_TOOL, arguments: report },
       { timeout: CALL_TIMEOUT_MS },
     );
   }

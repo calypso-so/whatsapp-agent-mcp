@@ -25,7 +25,10 @@ import { consoleUrl } from "../WhatsAppConsole.js";
  * was ever published keeps answering, with the page of today. When the page
  * changes, the fingerprint it had goes on this list (see `PairingCard`).
  */
-const EARLIER_FINGERPRINTS: readonly string[] = ["5a0471618ba3"];
+const EARLIER_FINGERPRINTS: readonly string[] = [
+  "5a0471618ba3",
+  "8e66f25fa16e",
+];
 
 const address = (fingerprint: string) =>
   `ui://whatsapp/now-${fingerprint}.html`;

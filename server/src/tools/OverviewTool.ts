@@ -8,6 +8,7 @@ import {
 import { MOST_CHATS, NOW_CARD_KEY } from "../card/NowCardPayload.js";
 import { usageMeter } from "../card/PlanCardAnswer.js";
 import { firstMinuteHint } from "../firstMinute.js";
+import { meterShown } from "../notices/PlanOutcome.js";
 import { boardsUrl } from "../WhatsAppConsole.js";
 import { PlanStanding } from "./PlanStanding.js";
 import { type WhatsAppContext, WhatsAppTool } from "./WhatsAppTool.js";
@@ -60,21 +61,25 @@ export class OverviewTool extends WhatsAppTool {
   readonly inputSchema = {};
   protected readonly failure = "Could not read the boards.";
 
-  protected async run(_args: Record<string, never>, context: WhatsAppContext) {
+  protected async run(args: Record<string, never>, context: WhatsAppContext) {
     const overview = await this.overview(context);
-    if (overview instanceof PlanStanding) return overview.output(context);
+    if (overview instanceof PlanStanding) {
+      return overview.noted(context, args).output(context);
+    }
     const hint = firstMinuteHint(overview);
     if (!this.card) {
       return {
         json: hint ? { ...(overview as object), next_step: hint } : overview,
       };
     }
+    const meter = this.plans ? usageMeter(overview) : undefined;
+    if (meter) context.outcomes?.record(args, meterShown(meter));
     const payload = nowCardPayload(
       overview,
       await this.waitingList(overview, context),
       Date.now(),
       boardsUrl(),
-      this.plans ? usageMeter(overview) : undefined,
+      meter,
     );
     // The words lean on the card only for a host seen drawing it.
     const beside = drawsTheNowCard(context.clientName);
