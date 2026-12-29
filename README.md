@@ -24,7 +24,7 @@ follow-ups are due.
 https://whatsapp-mcp.calypso.so/whatsapp/mcp
 ```
 
-Needs a [Calypso WhatsApp](https://www.calypso.so/whatsapp) workspace, free to start: 1 person and 25 AI conversations a month, no card.
+Needs a [Calypso WhatsApp](https://www.calypso.so/whatsapp) workspace, free to start: 1 person and 150 messages a month, no card.
 
 ## See it work
 
