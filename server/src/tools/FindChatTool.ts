@@ -20,7 +20,7 @@ export class FindChatTool extends WhatsAppTool<typeof inputSchema> {
   readonly inputSchema = inputSchema;
   protected readonly failure = "Could not search the chats.";
 
-  protected async run(
+  protected async answer(
     args: ToolArgs<typeof inputSchema>,
     context: WhatsAppContext,
   ) {

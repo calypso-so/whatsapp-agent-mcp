@@ -51,6 +51,9 @@ type Line = {
  * `reply_cannot` with the reason), whether the person turned it down
  * (`reply_declined`) and how a yes ended (`reply_sent`, `reply_sent_again`, `reply_not_sent`
  * with the reason, `reply_unconfirmed`), never its words or its ticket;
+ * an answer that carried the plan says which face (`plan_shown` with `saw`:
+ * `meter`, `low`, `paused` or `fit`), or `plan_told` when a tool that draws
+ * no plan card said paused boards in words;
  * every other tool says `ok` or `error`. A call that failed says
  * `error`, whatever it had found before it failed.
  *
@@ -122,6 +125,12 @@ function said(found: ToolOutcome): Pick<Line, "outcome"> & Partial<Line> {
       return { outcome: `reply_draft_${found.way}` };
     case "reply_sent":
       return { outcome: found.again ? "reply_sent_again" : "reply_sent" };
+    case "plan_shown":
+      // Which face, so paused boards can be counted from the log alone.
+      return {
+        outcome: found.told ? "plan_told" : "plan_shown",
+        saw: found.view,
+      };
     default:
       return { outcome: found.kind };
   }

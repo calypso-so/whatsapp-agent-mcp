@@ -84,3 +84,19 @@ export function boardsUrl(env: NodeJS.ProcessEnv = process.env): string {
 export function billingUrl(env: NodeJS.ProcessEnv = process.env): string {
   return `${consoleUrl(env)}/project/billing/whatsapp`;
 }
+
+/**
+ * Where a person changes the plan, opened on the plan chooser: the WhatsApp
+ * plans page of the WhatsApp console, never another product's.
+ *
+ * `manage=plans` asks the page to open its chooser; naming a plan
+ * (`offerId`) also marks that plan in it. The page opens the chooser for
+ * the workspace's owner and chooses nothing by itself.
+ */
+export function plansUrl(
+  env: NodeJS.ProcessEnv = process.env,
+  offerId?: string,
+): string {
+  const url = `${billingUrl(env)}?manage=plans`;
+  return offerId ? `${url}&offer=${encodeURIComponent(offerId)}` : url;
+}

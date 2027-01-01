@@ -15,6 +15,7 @@ import { WhatsAppSend } from "./api/WhatsAppSend.js";
 import { drawsTheReplyCard } from "./card/CardHosts.js";
 import type { NowCardRollout } from "./card/NowCardRollout.js";
 import type { PairingCardRollout } from "./card/PairingCardRollout.js";
+import { USAGE_TOOL } from "./card/PlanCardPayload.js";
 import { CONNECT } from "./groups.js";
 import { isNews, outcomeOf, ToolOutcomes } from "./notices/PairingOutcome.js";
 import type { ToolCallLine } from "./notices/ToolCallLine.js";
@@ -116,6 +117,8 @@ export function createWhatsAppMcpServer(
       ? { clientName: options.grant.clientName }
       : {}),
     ...(team ? { team } : {}),
+    // Told of the plan where the plan tools are offered, and only there.
+    ...(tools.some((tool) => tool.name === USAGE_TOOL) ? { plans: true } : {}),
     ...(tickets && options.pairing
       ? {
           replies: {

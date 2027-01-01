@@ -12,7 +12,7 @@ export class OpenChatTool extends WhatsAppTool<typeof inputSchema> {
   readonly inputSchema = inputSchema;
   protected readonly failure = "Could not open the chat.";
 
-  protected async run(
+  protected async answer(
     args: ToolArgs<typeof inputSchema>,
     context: WhatsAppContext,
   ) {

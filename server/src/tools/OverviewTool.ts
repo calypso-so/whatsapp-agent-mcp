@@ -61,7 +61,10 @@ export class OverviewTool extends WhatsAppTool {
   readonly inputSchema = {};
   protected readonly failure = "Could not read the boards.";
 
-  protected async run(args: Record<string, never>, context: WhatsAppContext) {
+  protected async answer(
+    args: Record<string, never>,
+    context: WhatsAppContext,
+  ) {
     const overview = await this.overview(context);
     if (overview instanceof PlanStanding) {
       return overview.noted(context, args).output(context);

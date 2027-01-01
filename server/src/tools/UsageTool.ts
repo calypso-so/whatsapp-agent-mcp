@@ -34,7 +34,10 @@ export class UsageTool extends WhatsAppTool {
   readonly inputSchema = {};
   protected readonly failure = "Could not read the plan.";
 
-  protected async run(args: Record<string, never>, context: WhatsAppContext) {
+  protected async answer(
+    args: Record<string, never>,
+    context: WhatsAppContext,
+  ) {
     return (await PlanStanding.read(context))
       .noted(context, args)
       .output(context);

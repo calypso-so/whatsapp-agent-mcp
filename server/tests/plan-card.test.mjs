@@ -581,7 +581,7 @@ test("boards paused at the limit are answered with how the plan stands, not with
   assert.equal(said.waiting, 12);
   assert.equal(
     said.change_plan_at,
-    "https://whatsapp.calypso.so/project/billing/whatsapp",
+    "https://whatsapp.calypso.so/project/billing/whatsapp?manage=plans&offer=wa_grow_v2",
   );
   assert.equal(result._meta.plan.paused, true);
   assert.equal(result._meta.plan.waiting, 12);

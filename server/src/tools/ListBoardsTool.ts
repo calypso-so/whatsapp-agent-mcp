@@ -8,7 +8,10 @@ export class ListBoardsTool extends WhatsAppTool {
   readonly inputSchema = {};
   protected readonly failure = "Could not list the boards.";
 
-  protected async run(_args: Record<string, never>, context: WhatsAppContext) {
+  protected async answer(
+    _args: Record<string, never>,
+    context: WhatsAppContext,
+  ) {
     return { json: await context.reads.boards() };
   }
 }

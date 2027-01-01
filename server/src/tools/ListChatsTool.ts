@@ -55,7 +55,7 @@ export class ListChatsTool extends WhatsAppTool<typeof inputSchema> {
   readonly inputSchema = inputSchema;
   protected readonly failure = "Could not list the chats.";
 
-  protected async run(
+  protected async answer(
     args: ToolArgs<typeof inputSchema>,
     context: WhatsAppContext,
   ) {

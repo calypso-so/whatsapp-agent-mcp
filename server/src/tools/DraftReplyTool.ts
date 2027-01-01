@@ -35,6 +35,7 @@ import {
 } from "../reply/ReplyWords.js";
 import { boardsUrl } from "../WhatsAppConsole.js";
 import { chat } from "./inputs.js";
+import { PlanStanding } from "./PlanStanding.js";
 import type { WhatsAppContext } from "./WhatsAppTool.js";
 
 /** How far back the customer's last message is looked for. */
@@ -166,7 +167,10 @@ export class DraftReplyTool extends McpTool<
     if (round.state !== undefined && answer.kind !== "none") {
       return this.answered(args, answer, round.state, context, now, link);
     }
-    const found = await this.chat(args.chat, context);
+    // Boards paused at the limit: the failure says where the plan is changed.
+    const found = await this.chat(args.chat, context).catch(async (error) => {
+      throw (await PlanStanding.pausedFailure(error, context)) ?? error;
+    });
     const verdict = checkReply(found, await this.line(context), now);
     const shown = {
       v: 1,

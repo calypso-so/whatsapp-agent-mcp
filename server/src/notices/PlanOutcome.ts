@@ -25,6 +25,11 @@ export type PlanOutcome =
       readonly perMonth?: number | null;
       /** The name of the plan the workspace's pace fits. */
       readonly fits?: string;
+      /**
+       * True when the answer said it in words alone: a tool that draws no
+       * plan card was asked while the boards were paused.
+       */
+      readonly told?: boolean;
     }
   | {
       /** A person pressed a button on the plan faces. */
@@ -57,7 +62,9 @@ export function meterShown(meter: UsageMeter): PlanOutcome {
 }
 
 /** The outcome for an answer that carried a plan face. */
-export function planShown(payload: PlanCardPayload): PlanOutcome {
+export function planShown(
+  payload: PlanCardPayload,
+): Extract<PlanOutcome, { kind: "plan_shown" }> {
   return {
     kind: "plan_shown",
     view: payload.paused ? "paused" : "fit",
@@ -68,6 +75,14 @@ export function planShown(payload: PlanCardPayload): PlanOutcome {
     perMonth: payload.perMonth,
     fits: payload.plans.find((plan) => plan.id === payload.fits)?.name,
   };
+}
+
+/**
+ * The outcome for a tool that draws no plan card and answered paused boards
+ * with how the plan stands, in words.
+ */
+export function planTold(payload: PlanCardPayload): PlanOutcome {
+  return { ...planShown(payload), told: true };
 }
 
 /**
@@ -116,6 +131,7 @@ export function planSaid(outcome: PlanOutcome): string {
           outcome.plan,
           stands,
           `${many(outcome.waiting ?? 0)} waiting`,
+          outcome.told && "said in words, no card",
         );
       }
       return parts(
